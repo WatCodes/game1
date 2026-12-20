@@ -58,10 +58,25 @@ Alternates:
 ## 3. Keywords (100 max, comma-separated, **no spaces after commas**)
 
 ```
-incremental,clicker,prestige,energy,electricity,offline,upgrade,tap,manager,kitten,zeus
+power,plant,reactor,generator,energy,electricity,kitten,kitty,zeus,greek,galaxy,kardashev,prestige
 ```
 
-**86 chars.** Rules baked into this string:
+**98 chars — the 1.0.4 list.** Why it changed (audit, 2026-12-19): with three
+ratings the app ranked only for its own name. It was absent from the top ~180
+results for "idle cats", "idle tycoon", "cat tycoon", "kardashev" and
+"incremental", but placed #47 for "electricity idle" and #88 for "lightning
+idle". Broad words ("incremental", "upgrade", "tap", "manager", "offline")
+compete with the biggest games in the genre, so they're swapped for specific
+ones that combine with "idle", "tycoon" and "cats" from the name: "idle power
+plant", "reactor tycoon", "kitty tycoon", "zeus idle", "idle galaxy". Recheck
+ranks a few weeks after release with the iTunes Search API
+(`itunes.apple.com/search?term=…&entity=software`) — ranking follows downloads
+and ratings far more than keywords, so expect slow movement either way.
+
+The 1.0.3 list, for comparison:
+`incremental,clicker,prestige,energy,electricity,offline,upgrade,tap,manager,kitten,zeus`
+
+Rules baked into this string:
 
 - No spaces after commas — each one would burn a character for nothing.
 - **No words already in the name or subtitle** ("idle", "cats", "tycoon",

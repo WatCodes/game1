@@ -11,6 +11,37 @@ Ordered so that everything not needing a Mac happens first. Listing copy lives i
 
 ---
 
+## 1.0.4 — privacy and consent (from the Codex audit, 2026-12-20)
+
+The game now asks for Google's ad consent in the EEA, UK and Switzerland before
+requesting any ad (`gatherAdConsent` in `src/platform/ads.ts`), links the privacy
+policy and support page from the Field Manual, and no longer claims "no data
+collection" in the description. Three things only Wyatt can do, **before
+submitting 1.0.4**:
+
+1. **AdMob → Privacy & messaging → European regulations → Create message.**
+   Choose the Electric Cats app, keep Google's default consent choices, publish.
+   Without a published message the consent form can't appear, so EU players get
+   no ads at all (they still get every bonus — `unavailable` grants).
+2. **App Store Connect → App Privacy.** Check the label against what the app
+   actually ships. In Xcode: Organizer → the 1.0.4 archive → **Generate Privacy
+   Report**, which merges every SDK's privacy manifest. Google Mobile Ads' own
+   manifest (read from the built framework, 2026-12-20) declares seven types:
+   Device ID (linked, tracking), Coarse Location (linked), Advertising Data
+   (linked), Product Interaction (linked), Other Diagnostic Data, Performance
+   Data, Crash Data (not linked) — for third-party/developer advertising and
+   analytics. Those flags describe the SDK in general, including personalized
+   use with an advertising ID; this app requests non-personalized ads and never
+   asks for the advertising ID (no ATT prompt), so "tracking" shouldn't apply —
+   but don't decide that from the manifest alone. Compare the report with the
+   current label and, if they disagree, fix the label rather than the wording.
+3. **Paste the 1.0.4 description** from `docs/ASO.md` (the NO NONSENSE section
+   no longer says "no data collection").
+
+Test with an EU debug geography before release if possible: the form should
+show once after the intro, declining should still grant every bonus, and
+**Field Manual → Ad privacy choices** should reopen it.
+
 ## ⛔ 1.0 was REJECTED on 2026-08-26 — simulated gambling. Read this first.
 
 **Submission ID `1111638f-0f34-4505-9fcd-bbe784c21d3d`. Reviewed on an iPad Air

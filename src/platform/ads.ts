@@ -1,5 +1,6 @@
 import { ADS, TEST_AD_UNITS } from '../content/monetization';
 import { isNative, nativePlugin, platformName } from './native';
+import { storageRead, storageWrite } from './storage';
 
 export type RewardResult = 'rewarded' | 'dismissed' | 'unavailable';
 
@@ -27,10 +28,202 @@ export function adsAvailable(): boolean {
  * Verified against the plugin's iOS sources, which register `identifier =
  * "AdMob"` and expose initialize / prepareRewardVideoAd / showRewardVideoAd.
  */
-interface AdMobPlugin {
+export interface AdMobPlugin {
   initialize(opts?: unknown): Promise<void>;
   prepareRewardVideoAd(opts: unknown): Promise<unknown>;
   showRewardVideoAd(): Promise<{ type?: string; amount?: number } | undefined>;
+  addListener(event: string, cb: (data: unknown) => void): Promise<{ remove: () => Promise<void> }>;
+  requestConsentInfo(opts?: unknown): Promise<ConsentInfo>;
+  showConsentForm(): Promise<ConsentInfo>;
+  showPrivacyOptionsForm(): Promise<void>;
+}
+
+/** What Google's consent SDK (UMP) reports, as the plugin passes it through. */
+export interface ConsentInfo {
+  status: 'NOT_REQUIRED' | 'OBTAINED' | 'REQUIRED' | 'UNKNOWN';
+  isConsentFormAvailable?: boolean;
+  canRequestAds: boolean;
+  privacyOptionsRequirementStatus?: 'NOT_REQUIRED' | 'REQUIRED' | 'UNKNOWN';
+}
+
+/**
+ * Ad consent, through Google's User Messaging Platform. Codex audit #03.
+ *
+ * Google's EU user consent policy requires a certified consent message before
+ * ads are requested from players in the EEA, the UK and Switzerland — and
+ * non-personalized ads don't exempt the app, because they still use device
+ * storage for frequency capping and measurement. The EU storefronts are open,
+ * so this is live, not theoretical.
+ *
+ * UMP decides by region, so players elsewhere see nothing. The message itself
+ * is configured in AdMob (Privacy & messaging → European regulations); without
+ * it UMP has no form to show, `canRequestAds` stays false in those regions, and
+ * the game simply doesn't request ads there — the bonus is granted anyway
+ * (`unavailable`), so nobody is held back by a missing consent screen.
+ */
+let consent: ConsentInfo | null = null;
+let consentPromise: Promise<ConsentInfo | null> | null = null;
+
+const CONSENT_KEY = 'kardashev:ui:ad-consent';
+
+/**
+ * Time zones of the EEA, the UK and Switzerland, plus the Atlantic islands
+ * that belong to them. Only consulted when Google's consent check itself
+ * fails, as a conservative guess at whether a player is in a region that
+ * needs consent — see `fallbackConsent`.
+ */
+const REGULATED_ATLANTIC = ['Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Azores', 'Atlantic/Faroe'];
+
+export function inRegulatedTimeZone(tz: string): boolean {
+  return tz.startsWith('Europe/') || REGULATED_ATLANTIC.includes(tz);
+}
+
+/**
+ * What to do when UMP can't answer (offline, or an AdMob account without a
+ * published consent message — which fails the request for EVERY region, and
+ * would otherwise switch ads off worldwide).
+ *
+ * First choice: the last answer UMP gave on this device. Without one, ads are
+ * allowed only outside the EEA/UK/CH time zones. A wrong guess costs, at
+ * worst, an EU ad not shown or a non-EU ad shown — never consent assumed for
+ * someone in a regulated region by time zone.
+ */
+export function fallbackConsent(lastKnown: boolean | null, tz: string): ConsentInfo {
+  const canRequestAds = lastKnown ?? !inRegulatedTimeZone(tz);
+  return { status: 'UNKNOWN', canRequestAds };
+}
+
+function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function lastKnownConsent(): boolean | null {
+  const v = storageRead(CONSENT_KEY);
+  return v === '1' ? true : v === '0' ? false : null;
+}
+
+/** Whether the "Privacy choices" button should be offered (UMP says so). */
+export function privacyChoicesAvailable(): boolean {
+  return consent?.privacyOptionsRequirementStatus === 'REQUIRED';
+}
+
+/**
+ * Refresh consent and, when `askIfNeeded`, show Google's form if this player
+ * must be asked. Resolves with the latest info, or null when it couldn't be
+ * read (offline, no plugin) — in which case no ad is requested.
+ */
+export function gatherAdConsent(askIfNeeded: boolean): Promise<ConsentInfo | null> {
+  const adMob = nativePlugin<AdMobPlugin>('AdMob');
+  if (!adMob) return Promise.resolve(null);
+  const run = async (): Promise<ConsentInfo | null> => {
+    try {
+      let info = await adMob.requestConsentInfo({ tagForUnderAgeOfConsent: false });
+      if (askIfNeeded && info.status === 'REQUIRED' && info.isConsentFormAvailable) {
+        info = { ...info, ...(await adMob.showConsentForm()) };
+      }
+      consent = info;
+      storageWrite(CONSENT_KEY, info.canRequestAds ? '1' : '0');
+      if (info.canRequestAds) startSdk(adMob);
+      return info;
+    } catch (err) {
+      note('consent check failed; using fallback', err);
+      if (consent) return consent;
+      const info = fallbackConsent(lastKnownConsent(), deviceTimeZone());
+      if (info.canRequestAds) startSdk(adMob);
+      return info;
+    }
+  };
+  // Chain rather than overlap: the form must never be requested twice at once.
+  consentPromise = (consentPromise ?? Promise.resolve(null)).then(run, run);
+  return consentPromise;
+}
+
+/** Re-open Google's privacy options so a player can change their answer. */
+export async function openPrivacyChoices(): Promise<boolean> {
+  const adMob = nativePlugin<AdMobPlugin>('AdMob');
+  if (!adMob) return false;
+  try {
+    await adMob.showPrivacyOptionsForm();
+    await gatherAdConsent(false); // pick up the new answer
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Event names from the plugin's RewardAdPluginEvents.swift. */
+const EVT = {
+  showed: 'onRewardedVideoAdShowed',
+  failedToShow: 'onRewardedVideoAdFailedToShow',
+  dismissed: 'onRewardedVideoAdDismissed',
+  rewarded: 'onRewardedVideoAdReward',
+} as const;
+
+/** No "showed" event this long after asking: the ad never appeared. */
+export const AD_SHOW_TIMEOUT_MS = 15_000;
+/** Once an ad is on screen, a callback lost for this long releases the player. */
+export const AD_WATCH_TIMEOUT_MS = 180_000;
+
+/**
+ * Present a loaded rewarded ad and resolve with what happened — exactly once,
+ * whatever the plugin does. Codex audit #01.
+ *
+ * The plugin's `showRewardVideoAd` resolves ONLY when a reward is earned. An
+ * early close or a failure to present just emits an event and leaves that
+ * promise pending forever, and awaiting it directly is what froze the away
+ * summary with both buttons disabled. So every outcome is read from the events,
+ * subscribed BEFORE presenting, and two timers bound the wait:
+ *
+ * - earned (the promise or the event) → `rewarded`, settled immediately
+ * - closed with nothing earned        → `dismissed` (the only no-grant path)
+ * - failed to present, or never shown → `unavailable` (grants, per the rule above)
+ * - shown, then silence for 3 minutes → `unavailable`: a lost callback is not
+ *   the player's fault, so it doesn't cost them the bonus
+ *
+ * Listeners are removed on settle, so a late duplicate can't grant twice.
+ */
+export function presentRewardedAd(
+  adMob: Pick<AdMobPlugin, 'showRewardVideoAd' | 'addListener'>,
+): Promise<RewardResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handles: { remove: () => Promise<void> }[] = [];
+    const settle = (result: RewardResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      for (const h of handles) void h.remove().catch(() => {});
+      resolve(result);
+    };
+    const arm = (ms: number, result: RewardResult) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => settle(result), ms);
+    };
+    const listen = (event: string, cb: () => void) =>
+      adMob
+        .addListener(event, cb)
+        .then((h) => (settled ? void h.remove().catch(() => {}) : void handles.push(h)))
+        .catch(() => {});
+
+    void Promise.all([
+      listen(EVT.rewarded, () => settle('rewarded')),
+      listen(EVT.dismissed, () => settle('dismissed')),
+      listen(EVT.failedToShow, () => settle('unavailable')),
+      listen(EVT.showed, () => arm(AD_WATCH_TIMEOUT_MS, 'unavailable')),
+    ]).then(() => {
+      if (settled) return;
+      arm(AD_SHOW_TIMEOUT_MS, 'unavailable');
+      adMob
+        .showRewardVideoAd()
+        .then((reward) => settle(reward ? 'rewarded' : 'dismissed'))
+        .catch(() => settle('unavailable'));
+    });
+  });
 }
 
 let initPromise: Promise<void> | null = null;
@@ -49,9 +242,14 @@ let initPromise: Promise<void> | null = null;
  * away summary can even appear (it needs two minutes of absence).
  */
 export function initAds(): void {
+  // Consent first: Google asks that the SDK start only once consent allows ads.
+  // This launch-time check never shows the form (that waits for the intro to
+  // finish — see App); a returning player who already answered starts at once.
+  void gatherAdConsent(false);
+}
+
+function startSdk(adMob: AdMobPlugin): void {
   if (initPromise) return;
-  const adMob = nativePlugin<AdMobPlugin>('AdMob');
-  if (!adMob) return;
   initPromise = adMob.initialize().catch(() => {
     // Let the next ad attempt try again rather than latching a failure.
     initPromise = null;
@@ -135,9 +333,14 @@ export async function showRewardedAd(): Promise<RewardResult> {
   }
 
   try {
-    // Normally already resolved from launch; awaited here so a first ad still
-    // works if initAds() was never reached.
-    initAds();
+    // Never request an ad without consent where it's required. Normally already
+    // settled from launch; awaited here so a first ad still works if not.
+    const info = await (consentPromise ?? gatherAdConsent(false));
+    if (!info?.canRequestAds) {
+      note(`no ad: consent ${info ? info.status : 'unknown'}`);
+      return 'unavailable'; // grants anyway — consent is never a paywall
+    }
+    startSdk(adMob);
     await initPromise;
     note('initialized');
 
@@ -154,10 +357,9 @@ export async function showRewardedAd(): Promise<RewardResult> {
     });
     note('loaded, showing');
 
-    const reward = await adMob.showRewardVideoAd();
-    // The plugin resolves with a reward item when it was actually earned.
-    note(reward ? 'rewarded' : 'dismissed');
-    return reward ? 'rewarded' : 'dismissed';
+    const result = await presentRewardedAd(adMob);
+    note(result);
+    return result;
   } catch (err) {
     note('FAILED', err);
     return 'unavailable';

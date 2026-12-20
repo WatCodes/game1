@@ -5,7 +5,8 @@ import { tick } from '../src/engine/loop';
 import { buy } from '../src/engine/economy';
 import { ascend } from '../src/engine/ascension';
 import { buyGridUpgrade } from '../src/engine/grid';
-import { buyDispatchRecharge, buyPowerBoost, buyRpBoost } from '../src/engine/shop';
+import { buyPowerBoost, buyRpBoost } from '../src/engine/shop';
+import { buyDispatchRecharge } from '../src/engine/economy';
 import { arbitrageUnlocked, buyDeskUpgrade, chargeReserve } from '../src/engine/arbitrage';
 import { hydrate, serialize, validateSave } from '../src/store/save';
 

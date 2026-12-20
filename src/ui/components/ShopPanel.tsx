@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatTime } from '../../engine/format';
 import { CONFIG } from '../../content/config';
 import { AdBoostRow } from './AdBoostRow';
+import { atEvent, fx } from '../feedback';
 
 /**
  * The Agora (design 5a). Item rows are white cards on parchment with a tinted
@@ -124,7 +125,10 @@ export function ShopPanel() {
               letterSpacing: '.16em',
               boxShadow: '0 6px 16px -6px rgba(169,120,31,.8)',
             }}
-            onClick={claimDailyReward}
+            onClick={(e) => {
+              const reward = claimDailyReward();
+              if (reward > 0) fx.claim(atEvent(e), `+${reward} CR`);
+            }}
           >
             CLAIM TRIBUTE · +{shop.nextReward} CR
           </button>
@@ -176,10 +180,10 @@ export function ShopPanel() {
           </Tile>
         }
         title="Spinning Reserve"
-        desc="Recharge the altar to full, ready to channel."
-        cost={CONFIG.DISPATCH_RECHARGE_COST}
-        affordable={credits >= CONFIG.DISPATCH_RECHARGE_COST && dispatch.charge < 1}
-        activeLabel={dispatch.charge >= 1 ? 'full' : undefined}
+        desc="Recharge the altar to full. Priced at what a full burst is worth, and not sold during peak demand — charge up before one."
+        cost={shop.rechargeCost}
+        affordable={credits >= shop.rechargeCost && dispatch.charge < 1 && !dispatch.peakActive}
+        activeLabel={dispatch.charge >= 1 ? 'full' : dispatch.peakActive ? 'peak' : undefined}
         onBuy={() => buyShopBoost('dispatch')}
       />
 

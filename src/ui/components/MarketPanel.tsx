@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
 import type { TradeRecord } from '../../engine/types';
 import { CONFIG } from '../../content/config';
+import { atEvent, fx } from '../feedback';
 
 /**
  * The Market (rail panel). Buy Watts off your own grid when demand is low,
@@ -288,7 +289,7 @@ export function MarketPanel() {
             className="flex-1 rounded-lg border py-2 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40"
             style={{ borderColor: 'var(--cyan)', color: 'var(--cyan)' }}
             disabled={!canCharge}
-            onClick={() => charge(amount)}
+            onClick={(e) => (charge(amount) ? fx.store(atEvent(e)) : fx.deny())}
           >
             ▼ STORE
           </button>
@@ -296,7 +297,12 @@ export function MarketPanel() {
             className="flex-1 rounded-lg border py-2 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40"
             style={{ borderColor: 'var(--amber)', color: 'var(--amber)' }}
             disabled={!holding}
-            onClick={() => release(amount)}
+            onClick={(e) => {
+              const r = release(amount);
+              if (!r) return fx.deny();
+              const sign = r.profit >= 0 ? '+' : '';
+              fx.release(r.profit, atEvent(e), `${sign}${formatShort(Math.round(r.profit))} CR`);
+            }}
           >
             ▲ RELEASE
           </button>

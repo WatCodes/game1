@@ -198,7 +198,7 @@ export interface DispatchResult {
  */
 export function fireDispatch(s: GameState, rand: () => number = Math.random): DispatchResult | null {
   if (s.dispatch.charge < CONFIG.DISPATCH_MIN_CHARGE) return null;
-  const demand = 0.9 + rand() * 0.3;
+  const demand = CONFIG.DISPATCH_DEMAND_MIN + rand() * (CONFIG.DISPATCH_DEMAND_MAX - CONFIG.DISPATCH_DEMAND_MIN);
   const peak = s.dispatch.peakLeft > 0;
   const gained =
     powerPerSec(s) * CONFIG.DISPATCH_SECONDS * s.dispatch.charge * demand * (peak ? CONFIG.PEAK_MULT : 1);
@@ -209,6 +209,37 @@ export function fireDispatch(s: GameState, rand: () => number = Math.random): Di
   s.stats.lifetimePower += gained;
   s.dispatch.charge = 0;
   return { gained, creditsGained, demand, peak };
+}
+
+/**
+ * What an instant altar refill (Spinning Reserve, in the Agora) costs.
+ *
+ * It used to be a flat 75 CR, while a full burst pays about 30 seconds of
+ * output. Past ~2.5 CR/s of income that made refill-and-fire a money printer —
+ * repeat it from the menu and Credits, run power and Kardashev Points (now a
+ * leaderboard) climb without limit. Codex audit #12.
+ *
+ * Now it costs RECHARGE_PRICE_MULT × the best neutral burst (demand rolls at
+ * most 1.2), so a refill can never return more Credits than it cost. The flat
+ * price stays as the floor for a new city.
+ */
+export function dispatchRechargeCost(s: GameState): Num {
+  const bestBurst = powerPerSec(s) * CONFIG.DISPATCH_SECONDS * CONFIG.DISPATCH_DEMAND_MAX * gridPrice(s);
+  return Math.max(CONFIG.DISPATCH_RECHARGE_COST, Math.ceil(bestBurst * CONFIG.DISPATCH_RECHARGE_PRICE_MULT));
+}
+
+/**
+ * Buy an instant refill. Refused during a peak-demand window: a peak triples
+ * the burst, which would put a refill back in profit. Buying before a peak and
+ * saving the charge for it is fine — that's timing, and the charge holds one.
+ */
+export function buyDispatchRecharge(s: GameState): boolean {
+  if (s.dispatch.charge >= 1 || s.dispatch.peakLeft > 0) return false;
+  const cost = dispatchRechargeCost(s);
+  if (!canAfford(s.credits, cost)) return false;
+  s.credits -= cost;
+  s.dispatch.charge = 1;
+  return true;
 }
 
 /** Advance dispatch charge and the peak-demand window clock by dt seconds. */

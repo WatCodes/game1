@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useGameTick } from './hooks/useGameTick';
 import { useGame } from '../store/gameStore';
 import { prime, setHum } from './audio';
-import { initAds } from '../platform/ads';
+import { gatherAdConsent, initAds } from '../platform/ads';
 import { authenticateGameCenter, submitScores } from '../platform/gameCenter';
 import { leaderboardScores } from '../engine/leaderboards';
 import { game } from '../store/gameStore';
@@ -78,19 +78,22 @@ export default function App() {
     initAds();
   }, []);
 
-  // Game Center signs in at launch, as Apple asks — but never over the intro.
-  // A brand-new player's first screen is the game, not Apple's sign-in sheet.
-  // Post anything already earned once it lands. No-ops off iOS.
+  // The two system sheets a player can meet — Google's ad-consent form (only
+  // in regions that require it) and Game Center's sign-in — wait for the intro,
+  // so a brand-new player's first screen is the game. One after the other,
+  // never stacked. No-ops off iOS.
   useEffect(() => {
     if (!introDone) return;
-    void authenticateGameCenter().then((ok) => {
-      if (ok) submitScores(leaderboardScores(game), true);
-    });
+    void gatherAdConsent(true)
+      .then(() => authenticateGameCenter())
+      .then((ok) => {
+        if (ok) submitScores(leaderboardScores(game), true);
+      });
   }, [introDone]);
   useEffect(() => setHum(pps), [pps]);
 
   return (
-    <div className="relative mx-auto h-dvh max-w-md overflow-hidden">
+    <div className="app-frame relative mx-auto max-w-md overflow-hidden">
       <div className="contents" {...(modalOpen ? { inert: '' } : {})}>
         {/* The world, always rendered and always animating. */}
         <Courtyard />
@@ -155,7 +158,7 @@ export default function App() {
                 <span className="font-display text-xs font-semibold" style={{ letterSpacing: '.1em' }}>
                   POWER SOURCES
                 </span>
-                <span className="font-mono text-[9px] text-ink-dim">{sheetOpen ? 'SWIPE DOWN ⌄' : 'SWIPE UP ⌃'}</span>
+                <span className="font-mono text-[9px] text-ink-dim">{sheetOpen ? 'TAP TO CLOSE ⌄' : 'TAP TO OPEN ⌃'}</span>
               </span>
             </button>
             {sheetOpen && (

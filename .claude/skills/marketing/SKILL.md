@@ -72,13 +72,15 @@ Drafts live in the Content Desk artifact's database:
   scale. The ages run Athens → Colonies → Dominion → Ascent → Helios → Erebus →
   Constellations → Aether.
 - **No in-app purchases.** The only ads are optional rewarded videos, and if
-  one won't load you get the bonus anyway. No account, no data collection.
+  one won't load you get the bonus anyway. No account, no sign-up; the save
+  stays on the device.
 - Features: the Dispatch Board (sell, build or power the grid), the Market
   (store power cheap and sell it high, standing orders, profit lights the ×1.5
   Grid Surge), Wonders, ascension and Kardashev Points, research, offline
   progress, and Game Center leaderboards (Kardashev Points, Ascension Level).
 
-**Never claim:** "no ads", "no forced ads" (that promise was removed in 1.0.1),
+**Never claim:** "no data collection" (Google's ad SDK does handle some ad
+data, and the App Store privacy label says so), "no ads", "no forced ads" (that promise was removed in 1.0.1),
 Android, Mac or web availability, player counts, ratings or rankings you haven't
 read live today, or features that aren't on the App Store yet.
 

@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { useGame, type SourceView } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
+import { atEvent, fx } from '../feedback';
 
 export const SourceRow = memo(function SourceRow({ src, credits }: { src: SourceView; credits: number }) {
   const buySource = useGame((s) => s.actions.buySource);
@@ -64,14 +65,14 @@ export const SourceRow = memo(function SourceRow({ src, credits }: { src: Source
         </p>
       )}
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} onClick={() => buySource(src.id, 1)} />
-        <BuyButton label="Buy 10" cost={src.cost10} gain={src.gain10} affordable={credits >= src.cost10} onClick={() => buySource(src.id, 10)} />
+        <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} onBuy={() => buySource(src.id, 1)} />
+        <BuyButton label="Buy 10" cost={src.cost10} gain={src.gain10} affordable={credits >= src.cost10} onBuy={() => buySource(src.id, 10)} />
         <BuyButton
           label={`Next ×2 (${src.nextCount})`}
           cost={src.nextCost}
           gain={src.gainNext}
           affordable={credits >= src.nextCost}
-          onClick={() => buySource(src.id, src.nextCount)}
+          onBuy={() => buySource(src.id, src.nextCount)}
         />
         <BuyButton
           label={`Max (${src.maxCount})`}
@@ -79,7 +80,7 @@ export const SourceRow = memo(function SourceRow({ src, credits }: { src: Source
           gain={src.gainMax}
           affordable={src.maxCount > 0}
           accent
-          onClick={() => buySource(src.id, 'max')}
+          onBuy={() => buySource(src.id, 'max')}
         />
       </div>
     </div>
@@ -92,14 +93,15 @@ function BuyButton({
   gain,
   affordable,
   accent,
-  onClick,
+  onBuy,
 }: {
   label: string;
   cost: number | undefined;
   gain: number;
   affordable: boolean;
   accent?: boolean;
-  onClick: () => void;
+  /** Returns how many were bought. */
+  onBuy: () => number;
 }) {
   const tone = affordable
     ? accent
@@ -110,7 +112,10 @@ function BuyButton({
     <button
       className={`rounded border px-2 py-1 text-left font-mono text-[11px] leading-tight transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tone}`}
       disabled={!affordable}
-      onClick={onClick}
+      onClick={(e) => {
+        if (onBuy() > 0) fx.buy(atEvent(e), gain > 0 ? `+${formatPower(gain)}/s` : undefined);
+        else fx.deny();
+      }}
     >
       <div className="flex items-baseline justify-between">
         <span>{label}</span>

@@ -1,5 +1,6 @@
 import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
+import { CONFIG } from '../../content/config';
 
 /**
  * The Wonder pop-up (design 3a) — your signature megaproject, "watch it build"
@@ -29,6 +30,7 @@ export function MegaprojectPanel() {
   const rp = useGame((s) => s.display.rp);
   const authorizeNextStage = useGame((s) => s.actions.authorizeNextStage);
   const setRoutePct = useGame((s) => s.actions.setRoutePct);
+  const boardOpen = useGame((s) => s.display.unlocks.board);
 
   const pct = Math.floor(mega.progress * 100);
   const total = mega.stages.length;
@@ -162,13 +164,21 @@ export function MegaprojectPanel() {
               max={100}
               step={5}
               value={proj}
+              disabled={!boardOpen}
               onChange={(e) => setRoutePct(Number(e.target.value) / 100)}
-              className="mt-2.5 w-full accent-[var(--amber)]"
+              className="mt-2.5 w-full accent-[var(--amber)] disabled:opacity-40"
             />
-            <p className="mt-1.5 font-body text-[11px] italic leading-snug text-ink-dim">
-              Diverting {proj}% of generation. {fillLabel(remaining, inflow)}
-              {proj > 0 && proj < 100 && <span> The rest still sells for Credits.</span>}
-            </p>
+            {boardOpen ? (
+              <p className="mt-1.5 font-body text-[11px] italic leading-snug text-ink-dim">
+                Diverting {proj}% of generation. {fillLabel(remaining, inflow)}
+                {proj > 0 && proj < 100 && <span> The rest still sells for Credits.</span>}
+              </p>
+            ) : (
+              <p className="mt-1.5 font-body text-[11px] italic leading-snug text-ink-dim">
+                Routing opens with the Dispatch Board, once the city has made{' '}
+                {formatPower(CONFIG.UNLOCK_BOARD_POWER)}·s. Until then every Watt sells for Credits.
+              </p>
+            )}
           </div>
 
           {/* --- authorization: the RP gate --- */}

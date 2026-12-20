@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
 import { transmissionFor } from '../../content/transmissions';
 import { DEFAULT_CATS, WALTER, devAgeOverride, frameForTier } from './AgeFrame';
+import { fx } from '../feedback';
 
 /**
  * The living courtyard (design 2a) — the home screen IS the game world.
@@ -60,7 +61,10 @@ export function Cat({
   return (
     <div
       className={`absolute ${className}`}
-      onPointerDown={() => setPoke((n) => n + 1)}
+      onPointerDown={() => {
+        setPoke((n) => n + 1);
+        fx.boop();
+      }}
       style={{ pointerEvents: 'auto', cursor: 'pointer' }}
       role={named ? 'button' : undefined}
       aria-label={named ? `${name} the cat` : undefined}
@@ -136,7 +140,6 @@ export function Courtyard() {
   const sources = useGame((s) => s.display.sources);
   const dispatch = useGame((s) => s.display.dispatch);
   const doDispatch = useGame((s) => s.actions.doDispatch);
-  const credits = useGame((s) => s.display.credits);
 
   const tier = useGame((s) => s.display.tier);
   const lifetimePower = useGame((s) => s.display.lifetimePower);
@@ -144,7 +147,8 @@ export function Courtyard() {
   const cats = frame.cats ?? DEFAULT_CATS;
 
   const [pops, setPops] = useState<Pop[]>([]);
-  const before = useRef(credits);
+  // The flash over the altar; keyed so each channel restarts the animation.
+  const [burst, setBurst] = useState<{ id: number; peak: boolean } | null>(null);
 
   // Installations follow the real buildout — the courtyard should be a readout
   // of the grid, not decoration.
@@ -173,12 +177,12 @@ export function Courtyard() {
    */
   const pressed = useRef(false);
   const channel = useCallback(() => {
-    const prev = before.current;
-    doDispatch();
-    // The store updates synchronously; read the new balance for the popup.
-    const gained = useGame.getState().display.credits - prev;
-    before.current = useGame.getState().display.credits;
-    if (gained > 0) {
+    // Use the same receipt as the toast. Balance changes include passive sales and purchases.
+    const result = doDispatch();
+    if (result && result.creditsGained > 0) {
+      fx.channel(result.peak);
+      setBurst({ id: ++popSeq, peak: result.peak });
+      const gained = result.creditsGained;
       const id = ++popSeq;
       setPops((p) => [...p.slice(-4), { id, amount: gained, x: 42 + Math.random() * 16 }]);
       window.setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 2600);
@@ -197,6 +201,15 @@ export function Courtyard() {
         className="glowpulse absolute left-1/2 top-[52%] h-[150px] w-[150px] rounded-full"
         style={{ background: 'radial-gradient(circle, rgba(184,137,47,.5), transparent 70%)' }}
       />
+      {burst && (
+        <div
+          key={burst.id}
+          className="absolute left-1/2 top-[52%] h-[200px] w-[200px] -translate-x-1/2 -translate-y-[130px]"
+          aria-hidden
+        >
+          <div className={`fx-altar-burst ${burst.peak ? 'fx-peak' : ''}`} />
+        </div>
+      )}
       <button
         className="pointer-events-auto absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-[92px] text-center disabled:opacity-70"
         onPointerDown={() => {

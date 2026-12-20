@@ -9,6 +9,7 @@ import { defaultTierTwistState } from '../engine/tierTwists';
 import { buildSources } from '../content/sources';
 import { buildMegaproject } from '../content/megaprojects';
 import { ACHIEVEMENTS } from '../content/achievements';
+import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
 
 const SAVE_KEY = 'kardashev:v1';
 
@@ -463,13 +464,7 @@ let backupLifetime = -1; // lazily learned from storage on first save
  * triggered it half-done — and, in the autosave interval, do it every 8s.
  */
 function writeKey(key: string, value: string): boolean {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch (err) {
-    console.error(`Save failed writing "${key}"`, err);
-    return false;
-  }
+  return storageWrite(key, value);
 }
 
 /**
@@ -484,7 +479,13 @@ export const hasSaveFailed = (): boolean => saveFailed;
 
 /** Returns false if progress could NOT be persisted. Never throws. */
 export function saveToStorage(s: GameState, now: number = Date.now()): boolean {
-  if (typeof localStorage === 'undefined') return false;
+  // Couldn't read storage at some point this session (see platform/storage):
+  // the save there may be real and simply unseen. Writing now would replace
+  // it with whatever this session holds — refuse, and let the UI warn.
+  if (storageReadFailed()) {
+    saveFailed = true;
+    return false;
+  }
   s.lastSaved = now;
   const ok = writeKey(SAVE_KEY, JSON.stringify(serialize(s)));
   if (ok) maybeBackup(s);
@@ -511,8 +512,7 @@ function maybeBackup(s: GameState): void {
 }
 
 export function backupInfo(): { lastSaved: number; lifetimePower: Num } | null {
-  if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(BACKUP_KEY);
+  const raw = storageRead(BACKUP_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as SaveData;
@@ -523,8 +523,7 @@ export function backupInfo(): { lastSaved: number; lifetimePower: Num } | null {
 }
 
 export function loadBackup(): GameState | null {
-  if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(BACKUP_KEY);
+  const raw = storageRead(BACKUP_KEY);
   if (!raw) return null;
   try {
     return hydrate(validateSave(JSON.parse(raw)));
@@ -550,22 +549,14 @@ const RECOVERY_KEEP = 3;
  * work start failing too. Keep only the newest few.
  */
 function pruneRecovery(): void {
-  const ls = localStorage;
-  // The test shim (and any minimal Storage polyfill) has no enumeration API.
-  if (typeof ls.length !== 'number' || typeof ls.key !== 'function') return;
   const prefix = `${RECOVERY_KEY}:`;
-  const keys: string[] = [];
-  for (let i = 0; i < ls.length; i++) {
-    const k = ls.key(i);
-    if (k?.startsWith(prefix)) keys.push(k);
-  }
+  const keys = storageKeys().filter((k) => k.startsWith(prefix));
   keys.sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)));
-  for (const k of keys.slice(0, Math.max(0, keys.length - RECOVERY_KEEP))) ls.removeItem(k);
+  for (const k of keys.slice(0, Math.max(0, keys.length - RECOVERY_KEEP))) storageRemove(k);
 }
 
 export function loadFromStorage(): GameState | null {
-  if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(SAVE_KEY);
+  const raw = storageRead(SAVE_KEY);
   if (!raw) return null;
   try {
     return hydrate(validateSave(JSON.parse(raw)));
@@ -580,8 +571,7 @@ export function loadFromStorage(): GameState | null {
 }
 
 export function clearStorage(): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.removeItem(SAVE_KEY);
+  storageRemove(SAVE_KEY);
 }
 
 /** Base64 backup string for copy-paste export/import. */

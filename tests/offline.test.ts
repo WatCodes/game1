@@ -110,14 +110,30 @@ describe('creditOffline', () => {
     expect(s.desk.ordersFilled).toBe(0);
   });
 
-  it('boosts expire before the window is credited (no 15-min boost × 4h exploit)', () => {
+  it('a boost pays for its own duration only — no 15-min boost × 4h exploit', () => {
     const boosted = producing(0);
     boosted.boosts.powerLeft = CONFIG.BOOST_SECONDS;
     creditOffline(boosted, HOUR_MS);
     const control = producing(0); // identical state, no boost
+    const base = powerPerSec(control);
     creditOffline(control, HOUR_MS);
-    expect(boosted.runPower).toBeCloseTo(control.runPower);
+    // An hour at the base rate, plus the boost's extra for its 15 minutes.
+    const extra = base * (CONFIG.BOOST_MULT - 1) * CONFIG.BOOST_SECONDS;
+    expect(boosted.runPower).toBeCloseTo(control.runPower + extra, 6);
     expect(boosted.boosts.powerLeft).toBe(0);
+  });
+
+  it('one more second away never lowers the payout (Codex #13)', () => {
+    const pay = (sec: number) => {
+      const s = producing(0);
+      s.boosts.powerLeft = s.boosts.rpLeft = CONFIG.BOOST_SECONDS;
+      return creditOffline(s, sec * 1000)!;
+    };
+    const [a, b, c] = [899, 900, 901].map(pay);
+    expect(b.creditsGained).toBeGreaterThanOrEqual(a.creditsGained);
+    expect(c.creditsGained).toBeGreaterThanOrEqual(b.creditsGained);
+    expect(b.rpGained).toBeGreaterThanOrEqual(a.rpGained);
+    expect(c.rpGained).toBeGreaterThanOrEqual(b.rpGained);
   });
 
   it('routes the configured share to the megaproject', () => {

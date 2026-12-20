@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../src/engine/state';
+import { effectiveRoutePct, effectiveSellPct, setRail } from '../src/engine/unlocks';
 import {
   buy,
   deliveredGain,
@@ -351,5 +352,30 @@ describe('dispatch', () => {
     expect(s.dispatch.nextPeakIn).toBeCloseTo(
       CONFIG.PEAK_GAP_MIN_SECONDS + 0.5 * (CONFIG.PEAK_GAP_MAX_SECONDS - CONFIG.PEAK_GAP_MIN_SECONDS),
     );
+  });
+});
+
+describe('rail sliders before the Board', () => {
+  it('cannot store a split while the rails are locked (Codex #07)', () => {
+    const s = createInitialState(0);
+    s.stats.lifetimePower = CONFIG.UNLOCK_BOARD_POWER - 1;
+    const before = { route: s.routePct, sell: s.sellPct };
+    expect(setRail(s, 'route', 1)).toBe(false);
+    expect(setRail(s, 'sell', 0)).toBe(false);
+    expect({ route: s.routePct, sell: s.sellPct }).toEqual(before);
+    // Crossing the threshold: the split is still the safe default.
+    s.stats.lifetimePower = CONFIG.UNLOCK_BOARD_POWER;
+    expect(effectiveRoutePct(s)).toBe(0);
+    expect(effectiveSellPct(s)).toBeCloseTo(before.sell);
+  });
+
+  it('shares one budget once open', () => {
+    const s = createInitialState(0);
+    s.stats.lifetimePower = CONFIG.UNLOCK_BOARD_POWER;
+    expect(setRail(s, 'route', 0.7)).toBe(true);
+    expect(s.sellPct + s.routePct).toBeLessThanOrEqual(1);
+    expect(setRail(s, 'sell', 0.9)).toBe(true);
+    expect(s.routePct).toBeCloseTo(0.1);
+    expect(setRail(s, 'route', Number.NaN)).toBe(false);
   });
 });

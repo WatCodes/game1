@@ -1,6 +1,7 @@
 import { nativePlugin, platformName } from './native';
 import { CONFIG } from '../content/config';
 import type { LeaderboardScores } from '../engine/leaderboards';
+import { storageRead, storageWrite } from './storage';
 
 /**
  * Game Center, through the app's own Swift plugin (ios/App/App/GameCenterPlugin.swift).
@@ -62,18 +63,15 @@ const SENT_KEY = 'kardashev:ui:gc-sent';
 
 function readSent(): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}') as Record<string, number>;
+    return JSON.parse(storageRead(SENT_KEY) ?? '{}') as Record<string, number>;
   } catch {
     return {};
   }
 }
 
 function writeSent(sent: Record<string, number>): void {
-  try {
-    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
-  } catch {
-    // Worst case a score is resent next time. Game Center keeps the best anyway.
-  }
+  // Worst case a score is resent next time. Game Center keeps the best anyway.
+  storageWrite(SENT_KEY, JSON.stringify(sent));
 }
 
 let lastSubmit = 0;

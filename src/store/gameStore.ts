@@ -1,13 +1,15 @@
 import { create } from 'zustand';
 import type { AdOfferKind, GameState, Id, MegaprojectStage, Num, TradeRecord } from '../engine/types';
-import { acceptOffer, canWatchForBoost, clearOffer, grantAdBoost } from '../engine/adOffers';
+import { canWatchForBoost, claimOffer, clearOffer, grantAdBoost, grantOfferBoost } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
 import { getTier } from '../content/tiers';
 import { createInitialState } from '../engine/state';
 import {
   buy,
+  buyDispatchRecharge,
   deliveredGain,
+  dispatchRechargeCost,
   fireDispatch,
   generationPerSec,
   isSourceUnlocked,
@@ -40,7 +42,7 @@ import {
   setOrder,
   type DeskUpgrade,
 } from '../engine/arbitrage';
-import { effectiveRoutePct, effectiveSellPct, isUnlocked } from '../engine/unlocks';
+import { effectiveRoutePct, effectiveSellPct, isUnlocked, setRail } from '../engine/unlocks';
 import { nextObjective, type Objective } from '../engine/objectives';
 import { showRewardedAd, shouldGrantReward } from '../platform/ads';
 import {
@@ -84,7 +86,6 @@ import { ascend, canAscend, projectedKp } from '../engine/ascension';
 import { creditOffline, type OfflineSummary } from '../engine/offline';
 import { tick } from '../engine/loop';
 import {
-  buyDispatchRecharge,
   buyPowerBoost,
   buyRpBoost,
   canClaimDaily,
@@ -249,6 +250,7 @@ export interface DisplaySnapshot {
     canClaimDaily: boolean;
     streak: number;
     nextReward: number; // today's claim (or tomorrow's if already claimed)
+    rechargeCost: number; // Spinning Reserve's live price — see dispatchRechargeCost
   };
   achievements: { id: Id; name: string; desc: string; earned: boolean }[];
   achievementMult: number;
@@ -516,6 +518,7 @@ function buildShopView(s: GameState): DisplaySnapshot['shop'] {
     canClaimDaily: claimable,
     streak: s.daily.streak,
     nextReward: dailyReward(continues ? s.daily.streak + 1 : 1),
+    rechargeCost: dispatchRechargeCost(s),
   };
 }
 
@@ -583,7 +586,7 @@ interface GameStore {
     buyMarketUpgrade: (kind: DeskUpgrade) => void;
     setAccretionFeedRate: (rate: number) => void;
     setRelayAllocation: (pct: number) => void;
-    doDispatch: () => void;
+    doDispatch: () => ReturnType<typeof fireDispatch>;
     doAscend: () => void;
     claimDailyReward: () => void;
     buyShopBoost: (kind: 'power' | 'rp' | 'dispatch') => void;
@@ -606,6 +609,12 @@ interface GameStore {
 
 let toastSeq = 0;
 let warnedSaveFailure = false;
+/**
+ * One rewarded ad at a time, across every placement. Only one can be on screen
+ * anyway, so a second tap while one is loading would fail to present — which
+ * resolves `unavailable`, which grants. Codex audit #21.
+ */
+let adInFlight = false;
 
 const pushToast = (kind: Toast['kind'], text: string) =>
   useGame.setState((st) => ({ toasts: [...st.toasts.slice(-4), { id: ++toastSeq, kind, text }] }));
@@ -621,6 +630,9 @@ function releaseToast(watts: Num, price: number, profit: Num, surge: number, byO
   const lit = surge >= 1 ? ` · Surge +${formatTime(surge)}` : '';
   return `${who}${formatPower(watts)} at ${price.toFixed(2)} CR/W — ${sign}${formatShort(Math.round(profit))} CR${lit}`;
 }
+
+const boostToast = (kind: AdOfferKind) =>
+  `${kind === 'power' ? 'Power' : 'Research'} ×${CONFIG.BOOST_MULT} for ${Math.round(CONFIG.BOOST_SECONDS / 60)} min`;
 
 /** Ambient toasts fire on state transitions, whether from a buy or a tick. */
 function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
@@ -753,18 +765,13 @@ export const useGame = create<GameStore>((set) => {
           refresh();
         }
       },
-      // The two Dispatch Board sliders share a budget: sell + project ≤ 1, and
-      // the grid takes whatever's left. Raising one first eats into the grid
-      // remainder, then trades against the other rail once the grid hits zero.
+      // The two rails share one budget, and both are locked until the Board
+      // opens — see setRail.
       setRoutePct: (pct) => {
-        game.routePct = Math.max(0, Math.min(1, pct));
-        if (game.sellPct + game.routePct > 1) game.sellPct = 1 - game.routePct;
-        refresh();
+        if (setRail(game, 'route', pct)) refresh();
       },
       setSellPct: (pct) => {
-        game.sellPct = Math.max(0, Math.min(1, pct));
-        if (game.sellPct + game.routePct > 1) game.routePct = 1 - game.sellPct;
-        refresh();
+        if (setRail(game, 'sell', pct)) refresh();
       },
       setAccretionFeedRate: (rate) => {
         setFeedRate(game, rate);
@@ -782,6 +789,7 @@ export const useGame = create<GameStore>((set) => {
           pushToast('info', `${label}Dispatch: ${formatPower(result.gained)} sold → +${formatShort(Math.round(result.creditsGained))} CR`);
           refresh();
         }
+        return result;
       },
       doAscend: () => {
         const before = game.tier;
@@ -850,21 +858,27 @@ export const useGame = create<GameStore>((set) => {
       reportSaveFailure: () => {
         if (warnedSaveFailure) return;
         warnedSaveFailure = true;
-        pushToast('error', '⚠ Progress can’t be saved — device storage is full. Export your save from ASCEND → Data.');
+        pushToast('error', '⚠ Progress can’t be saved on this device right now. Export your save from ASCEND → Data to keep it.');
       },
       dismissOffline: () => set({ offline: null }),
       // "Watch an ad for ×2": grant the away CR a second time. On native this
       // shows a real rewarded ad; on web (and on any failure) it resolves to
       // 'unavailable' and the bonus is granted anyway — see shouldGrantReward.
       claimOfflineDouble: async () => {
-        const summary = useGame.getState().offline;
-        const result = await showRewardedAd();
-        if (summary && summary.creditsGained > 0 && shouldGrantReward(result)) {
-          game.credits += summary.creditsGained;
-          saveToStorage(game);
-          refresh();
+        if (adInFlight) return;
+        adInFlight = true;
+        try {
+          const summary = useGame.getState().offline;
+          const result = await showRewardedAd();
+          if (summary && summary.creditsGained > 0 && shouldGrantReward(result)) {
+            game.credits += summary.creditsGained;
+            saveToStorage(game);
+            refresh();
+          }
+          set({ offline: null });
+        } finally {
+          adInFlight = false;
         }
-        set({ offline: null });
       },
       /**
        * Trade a rewarded ad for a boost the shop otherwise sells for Credits.
@@ -875,29 +889,39 @@ export const useGame = create<GameStore>((set) => {
        * ad is on screen cannot stack a second boost.
        */
       watchAdForBoost: async (kind) => {
-        if (!canWatchForBoost(game)) return;
-        const result = await showRewardedAd();
-        if (!shouldGrantReward(result)) return;
-        if (!grantAdBoost(game, kind)) return;
-        pushToast('info', `${kind === 'power' ? 'Power' : 'Research'} ×${CONFIG.BOOST_MULT} for ${Math.round(CONFIG.BOOST_SECONDS / 60)} min`);
-        saveToStorage(game);
-        refresh();
+        if (adInFlight || !canWatchForBoost(game)) return;
+        adInFlight = true;
+        try {
+          const result = await showRewardedAd();
+          if (!shouldGrantReward(result)) return;
+          // False if the cooldown was claimed meanwhile: then say nothing,
+          // rather than toast a boost that wasn't given.
+          if (!grantAdBoost(game, kind)) return;
+          pushToast('info', boostToast(kind));
+          saveToStorage(game);
+          refresh();
+        } finally {
+          adInFlight = false;
+        }
       },
       acceptAdOffer: async () => {
-        const kind = game.ads.offer;
+        if (adInFlight) return;
+        // Claimed before the ad, so the offer can't expire mid-ad. Dismissing
+        // the ad early still withdraws it — declining is never re-prompted.
+        const kind = claimOffer(game);
         if (!kind) return;
-        const result = await showRewardedAd();
-        if (!shouldGrantReward(result)) {
-          // Dismissed the ad early: withdraw the offer rather than re-showing
-          // it, so declining is never punished with another prompt.
-          clearOffer(game);
-          refresh();
-          return;
-        }
-        acceptOffer(game);
-        pushToast('info', `${kind === 'power' ? 'Power' : 'Research'} ×${CONFIG.BOOST_MULT} for ${Math.round(CONFIG.BOOST_SECONDS / 60)} min`);
-        saveToStorage(game);
+        adInFlight = true;
         refresh();
+        try {
+          const result = await showRewardedAd();
+          if (!shouldGrantReward(result)) return;
+          grantOfferBoost(game, kind);
+          pushToast('info', boostToast(kind));
+          saveToStorage(game);
+          refresh();
+        } finally {
+          adInFlight = false;
+        }
       },
       dismissAdOffer: () => {
         clearOffer(game);

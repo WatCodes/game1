@@ -1,3 +1,5 @@
+import { storageRead, storageWrite } from '../platform/storage';
+
 // Synthesized control-room audio — no asset files. A low grid hum tracks
 // power output; short blips punctuate toasts. Browsers require a user
 // gesture before audio starts, so App primes on first pointerdown.
@@ -6,7 +8,7 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let humOsc: OscillatorNode | null = null;
 let humGain: GainNode | null = null;
-let enabled = typeof localStorage !== 'undefined' && localStorage.getItem('kardashev:ui:audio') !== '0';
+let enabled = storageRead('kardashev:ui:audio') !== '0';
 
 export function audioEnabled(): boolean {
   return enabled;
@@ -14,7 +16,7 @@ export function audioEnabled(): boolean {
 
 export function setAudioEnabled(on: boolean): void {
   enabled = on;
-  localStorage.setItem('kardashev:ui:audio', on ? '1' : '0');
+  storageWrite('kardashev:ui:audio', on ? '1' : '0');
   if (!on && ctx) void ctx.suspend();
   if (on) prime();
 }

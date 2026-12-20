@@ -136,7 +136,6 @@ export function Courtyard() {
   const sources = useGame((s) => s.display.sources);
   const dispatch = useGame((s) => s.display.dispatch);
   const doDispatch = useGame((s) => s.actions.doDispatch);
-  const credits = useGame((s) => s.display.credits);
 
   const tier = useGame((s) => s.display.tier);
   const lifetimePower = useGame((s) => s.display.lifetimePower);
@@ -144,7 +143,6 @@ export function Courtyard() {
   const cats = frame.cats ?? DEFAULT_CATS;
 
   const [pops, setPops] = useState<Pop[]>([]);
-  const before = useRef(credits);
 
   // Installations follow the real buildout — the courtyard should be a readout
   // of the grid, not decoration.
@@ -173,12 +171,10 @@ export function Courtyard() {
    */
   const pressed = useRef(false);
   const channel = useCallback(() => {
-    const prev = before.current;
-    doDispatch();
-    // The store updates synchronously; read the new balance for the popup.
-    const gained = useGame.getState().display.credits - prev;
-    before.current = useGame.getState().display.credits;
-    if (gained > 0) {
+    // Use the same receipt as the toast. Balance changes include passive sales and purchases.
+    const result = doDispatch();
+    if (result && result.creditsGained > 0) {
+      const gained = result.creditsGained;
       const id = ++popSeq;
       setPops((p) => [...p.slice(-4), { id, amount: gained, x: 42 + Math.random() * 16 }]);
       window.setTimeout(() => setPops((p) => p.filter((q) => q.id !== id)), 2600);

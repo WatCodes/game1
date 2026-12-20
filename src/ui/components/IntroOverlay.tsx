@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Cat } from './Courtyard';
+import { storageRead, storageWrite } from '../../platform/storage';
 
 const SEEN_KEY = 'kardashev:ui:intro';
 
@@ -66,19 +67,12 @@ const BEATS: Beat[] = [
 
 /** Whether the intro has already run on this device. */
 export function introSeen(): boolean {
-  try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(SEEN_KEY) === 'seen';
-  } catch {
-    return false;
-  }
+  return storageRead(SEEN_KEY) === 'seen';
 }
 
 /** `onFinish` lets the tutorial layer start only once the intro is out of the way. */
 export function IntroOverlay({ onFinish }: { onFinish?: () => void }) {
-  const [open, setOpen] = useState(() => {
-    if (typeof localStorage === 'undefined') return false;
-    return localStorage.getItem(SEEN_KEY) !== 'seen';
-  });
+  const [open, setOpen] = useState(() => !introSeen());
   const [step, setStep] = useState(0);
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -89,11 +83,7 @@ export function IntroOverlay({ onFinish }: { onFinish?: () => void }) {
   if (!open) return null;
 
   const finish = () => {
-    try {
-      localStorage.setItem(SEEN_KEY, 'seen');
-    } catch {
-      /* private mode — it'll show again next launch */
-    }
+    storageWrite(SEEN_KEY, 'seen'); // if it fails, the intro shows again next launch
     setOpen(false);
     onFinish?.();
   };

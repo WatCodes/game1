@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
+import { storageRead, storageWrite } from '../../platform/storage';
 
 const COLLAPSE_KEY = 'kardashev:ui:board';
 
@@ -18,19 +19,12 @@ export function DispatchBoard() {
   const unlocks = useGame((s) => s.display.unlocks);
   const setSellPct = useGame((s) => s.actions.setSellPct);
   const setRoutePct = useGame((s) => s.actions.setRoutePct);
-  const [open, setOpen] = useState(() => {
-    if (typeof localStorage === 'undefined') return false;
-    return localStorage.getItem(COLLAPSE_KEY) === 'open';
-  });
+  const [open, setOpen] = useState(() => storageRead(COLLAPSE_KEY) === 'open');
 
   const toggle = () => {
     setOpen((v) => {
       const next = !v;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, next ? 'open' : 'closed');
-      } catch {
-        /* private mode — the preference just won't persist */
-      }
+      storageWrite(COLLAPSE_KEY, next ? 'open' : 'closed'); // may not persist in private mode
       return next;
     });
   };

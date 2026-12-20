@@ -51,13 +51,6 @@ export function buyRpBoost(s: GameState): boolean {
   return true;
 }
 
-export function buyDispatchRecharge(s: GameState): boolean {
-  if (!canAfford(s.credits, CONFIG.DISPATCH_RECHARGE_COST) || s.dispatch.charge >= 1) return false;
-  s.credits -= CONFIG.DISPATCH_RECHARGE_COST;
-  s.dispatch.charge = 1;
-  return true;
-}
-
 /** Global output multiplier from active surge (Market profits) + shop boost. */
 export function boostPowerMult(s: GameState): number {
   return (s.boosts.surgeLeft > 0 ? CONFIG.SURGE_MULT : 1) * (s.boosts.powerLeft > 0 ? CONFIG.BOOST_MULT : 1);

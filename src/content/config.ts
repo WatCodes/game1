@@ -38,6 +38,8 @@ export const CONFIG = {
   DISPATCH_SECONDS: 30, // burst = pps × this × charge × demand
   DISPATCH_CHARGE_SECONDS: 90, // time to reach full charge
   DISPATCH_MIN_CHARGE: 0.25, // can't fire below this
+  DISPATCH_DEMAND_MIN: 0.9, // a burst's demand roll spans this range
+  DISPATCH_DEMAND_MAX: 1.2,
   PEAK_MULT: 3, // burst multiplier inside a peak-demand window
   PEAK_DURATION_SECONDS: 25,
   PEAK_GAP_MIN_SECONDS: 180, // window cadence (rolled randomly in this range)
@@ -58,7 +60,9 @@ export const CONFIG = {
   BOOST_SECONDS: 900, // 15 min
   BOOST_POWER_COST: 250,
   BOOST_RP_COST: 200,
-  DISPATCH_RECHARGE_COST: 75,
+  DISPATCH_RECHARGE_COST: 75, // floor price of an instant refill (see dispatchRechargeCost)
+  // A refill costs this × the best neutral burst, so it can never pay for itself.
+  DISPATCH_RECHARGE_PRICE_MULT: 1.25,
   // Daily streak calendar: 7-day cycle, +10% per completed week, miss = reset
   DAILY_REWARDS: [50, 75, 100, 150, 200, 300, 500],
   DAILY_STREAK_BONUS: 0.1,

@@ -176,10 +176,10 @@ export function ShopPanel() {
           </Tile>
         }
         title="Spinning Reserve"
-        desc="Recharge the altar to full, ready to channel."
-        cost={CONFIG.DISPATCH_RECHARGE_COST}
-        affordable={credits >= CONFIG.DISPATCH_RECHARGE_COST && dispatch.charge < 1}
-        activeLabel={dispatch.charge >= 1 ? 'full' : undefined}
+        desc="Recharge the altar to full. Priced at what a full burst is worth, and not sold during peak demand — charge up before one."
+        cost={shop.rechargeCost}
+        affordable={credits >= shop.rechargeCost && dispatch.charge < 1 && !dispatch.peakActive}
+        activeLabel={dispatch.charge >= 1 ? 'full' : dispatch.peakActive ? 'peak' : undefined}
         onBuy={() => buyShopBoost('dispatch')}
       />
 

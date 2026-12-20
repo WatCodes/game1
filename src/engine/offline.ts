@@ -23,31 +23,47 @@ export function offlineCap(s: GameState): number {
  * Credit elapsed real time since the last save, capped. Advances lastSaved so a
  * second call cannot double-credit. Returns null for gaps too short to matter.
  *
- * Order matters: boost timers expire first so a 15-min boost can't multiply a
- * 4-hour window, then generation is split across the Dispatch Board rails
- * (Sell → CR, Project → committed). Market standing orders do not run here:
- * the market settles to its mean while you're away (docs/MARKET.md).
+ * The window is credited in segments split at each boost's expiry: a 15-minute
+ * boost pays boosted for its 15 minutes and no longer. It used to expire every
+ * boost first and credit the whole window unboosted, so one second more than
+ * a boost's remaining time halved the payout — 899 s away paid double, 900 s
+ * paid single (Codex audit #13). Inside each segment, generation is split
+ * across the Dispatch Board rails (Sell → CR, Project → committed) as in the
+ * live loop. Market standing orders do not run here: the market settles to its
+ * mean while you're away (docs/MARKET.md).
  */
 export function creditOffline(s: GameState, nowMs: number): OfflineSummary | null {
   const elapsed = offlineSeconds(nowMs - s.lastSaved, offlineCap(s));
   s.lastSaved = nowMs;
   if (elapsed < CONFIG.OFFLINE_MIN_SECONDS) return null;
-  tickBoosts(s, elapsed);
-  const mods = researchModifiers(s);
   const creditsBefore = s.credits;
-  const gain = powerPerSec(s, mods) * elapsed;
-  // Research accrues while away, at a reduced share of the live rate. The rate is
-  // read *before* the rails run so a window cannot pay RP on research bought
-  // during the same window.
-  const rpGained = researchRate(s) * CONFIG.OFFLINE_RP_RATE * elapsed;
-  s.rp += rpGained;
-  // Same three-rail split as the live loop; the Sell rail sells the whole
-  // window at the price on return, then the market settles to the new share.
-  const { routed } = dispatchGeneration(s, gain, mods);
-  applyStageDecommission(s, mods); // stages an away window completes still cost sources
-  s.runPower += gain;
-  s.stats.lifetimePower += gain;
-  tickMarket(s, elapsed);
+  let gain = 0;
+  let routed = 0;
+  let rpGained = 0;
+  const cuts = [s.boosts.surgeLeft, s.boosts.powerLeft, s.boosts.rpLeft]
+    .filter((t) => t > 0 && t < elapsed)
+    .sort((x, y) => x - y);
+  let at = 0;
+  for (const end of [...cuts, elapsed]) {
+    const dt = end - at;
+    if (dt <= 0) continue;
+    const mods = researchModifiers(s);
+    const segGain = powerPerSec(s, mods) * dt;
+    // Research accrues while away, at a reduced share of the live rate. The
+    // rate is read *before* the rails run so a window cannot pay RP on research
+    // bought during the same window.
+    const segRp = researchRate(s) * CONFIG.OFFLINE_RP_RATE * dt;
+    s.rp += segRp;
+    routed += dispatchGeneration(s, segGain, mods).routed;
+    applyStageDecommission(s, mods); // stages an away window completes still cost sources
+    s.runPower += segGain;
+    s.stats.lifetimePower += segGain;
+    tickMarket(s, dt);
+    tickBoosts(s, dt);
+    gain += segGain;
+    rpGained += segRp;
+    at = end;
+  }
   const summary: OfflineSummary = {
     seconds: elapsed,
     powerGained: gain, // total generated while away (informational)

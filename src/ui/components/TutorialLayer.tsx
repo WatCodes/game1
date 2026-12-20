@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { MOMENT_ORDER, MOMENTS, type MomentId } from '../../content/tutorial';
+import { storageRead, storageWrite } from '../../platform/storage';
 
 /**
  * Sequences the tutorial moments and draws them. Design: docs/TUTORIAL.md.
@@ -14,19 +15,16 @@ const SEEN_KEY = 'kardashev:ui:moments';
 
 function readSeen(): Set<MomentId> {
   try {
-    const raw = localStorage.getItem(SEEN_KEY);
+    const raw = storageRead(SEEN_KEY);
     return new Set(raw ? (JSON.parse(raw) as MomentId[]) : []);
   } catch {
-    return new Set();
+    return new Set(); // malformed JSON
   }
 }
 
 function writeSeen(seen: Set<MomentId>): void {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
-  } catch {
-    // Private mode or full storage: the beat may show again next launch. Harmless.
-  }
+  // If it fails (private mode, full storage) the beat may show again next launch. Harmless.
+  storageWrite(SEEN_KEY, JSON.stringify([...seen]));
 }
 
 /** A rect relative to the layer, so positions survive the centred max-w-md frame. */

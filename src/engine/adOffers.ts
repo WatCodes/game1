@@ -41,27 +41,49 @@ export function canWatchForBoost(s: GameState): boolean {
  */
 export function grantAdBoost(s: GameState, kind: AdOfferKind): boolean {
   if (!canWatchForBoost(s)) return false;
-  if (kind === 'power') s.boosts.powerLeft += CONFIG.BOOST_SECONDS;
-  else s.boosts.rpLeft += CONFIG.BOOST_SECONDS;
-  s.ads.boostCooldown = CONFIG.AD_BOOST_COOLDOWN_SECONDS;
+  addBoost(s, kind);
+  // One cooldown covers every placement: a pop-up offer left on screen after
+  // an Agora claim could otherwise grant a second boost in the same window.
+  // Codex audit #21.
+  if (s.ads.offer) clearOffer(s);
   return true;
 }
 
-/** Take the standing offer: same payout, and it clears the offer. */
-export function acceptOffer(s: GameState): AdOfferKind | null {
-  const kind = s.ads.offer;
-  if (!kind) return null;
-  clearOffer(s);
-  // Deliberately not gated on the cooldown. The offer only *appears* when the
-  // cooldown is clear, and refusing it here would mean an offer the player can
-  // see and cannot take.
+function addBoost(s: GameState, kind: AdOfferKind): void {
   if (kind === 'power') s.boosts.powerLeft += CONFIG.BOOST_SECONDS;
   else s.boosts.rpLeft += CONFIG.BOOST_SECONDS;
   s.ads.boostCooldown = CONFIG.AD_BOOST_COOLDOWN_SECONDS;
+}
+
+/**
+ * Take the offer off the screen the moment the player taps it, and return
+ * what it was. The ad then plays with the claim already in hand, so the offer
+ * can't expire or be withdrawn mid-ad and leave them with a "boost active"
+ * toast and no boost. Codex audit #21.
+ */
+export function claimOffer(s: GameState): AdOfferKind | null {
+  const kind = s.ads.offer;
+  if (!kind) return null;
+  clearOffer(s);
   return kind;
 }
 
-/** Dismiss without watching. Costs nothing and re-arms the normal gap. */
+/**
+ * Pay out a claimed offer. Deliberately not gated on the cooldown: the offer
+ * only *appears* when the cooldown is clear, and refusing it here would mean
+ * an offer the player could see and could not take.
+ */
+export function grantOfferBoost(s: GameState, kind: AdOfferKind): void {
+  addBoost(s, kind);
+}
+
+/** Claim and pay in one step — no ad involved (tests, and the web build). */
+export function acceptOffer(s: GameState): AdOfferKind | null {
+  const kind = claimOffer(s);
+  if (kind) grantOfferBoost(s, kind);
+  return kind;
+}
+
 export function clearOffer(s: GameState): void {
   s.ads.offer = null;
   s.ads.offerLeft = 0;

@@ -42,3 +42,25 @@ export function effectiveSellPct(s: GameState): number {
 export function effectiveRoutePct(s: GameState): number {
   return isUnlocked(s, 'board') ? clamp01(s.routePct) : 0;
 }
+
+/**
+ * Move the Project or Sell rail. Both share one budget (sell + project ≤ 1): a
+ * rail first eats into the grid remainder, then trades against the other rail.
+ *
+ * Refused until the Board unlocks. Before that both rails are inert — the
+ * effective split is all-sell — so a slider moved early showed 0% while quietly
+ * storing the new value, and the moment the Board opened, a new player's whole
+ * income could vanish into construction. Codex audit #07.
+ */
+export function setRail(s: GameState, rail: 'route' | 'sell', pct: number): boolean {
+  if (!isUnlocked(s, 'board') || !Number.isFinite(pct)) return false;
+  const v = clamp01(pct);
+  if (rail === 'route') {
+    s.routePct = v;
+    if (s.sellPct + s.routePct > 1) s.sellPct = 1 - s.routePct;
+  } else {
+    s.sellPct = v;
+    if (s.sellPct + s.routePct > 1) s.routePct = 1 - s.sellPct;
+  }
+  return true;
+}

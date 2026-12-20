@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../src/engine/state';
+import { buyDispatchRecharge, dispatchRechargeCost, fireDispatch } from '../src/engine/economy';
 import {
   boostPowerMult,
-  buyDispatchRecharge,
   buyPowerBoost,
   buyRpBoost,
   canClaimDaily,
@@ -99,5 +99,26 @@ describe('boosts', () => {
     expect(s.dispatch.charge).toBe(1);
     expect(buyDispatchRecharge(s)).toBe(false); // already full
     expect(s.credits).toBe(CONFIG.DISPATCH_RECHARGE_COST);
+  });
+
+  it('a refill can never pay for itself, however often it is repeated (Codex #12)', () => {
+    const s = createInitialState(0);
+    s.sources['battery-bank'].owned = 60; // a city where the old flat 75 CR was a bargain
+    s.credits = 1e9;
+    s.dispatch.charge = 1;
+    fireDispatch(s, () => 1); // demand at its best, every time
+    const before = s.credits;
+    for (let i = 0; i < 5; i++) if (buyDispatchRecharge(s)) fireDispatch(s, () => 1);
+    expect(s.credits).toBeLessThan(before);
+    expect(dispatchRechargeCost(s)).toBeGreaterThan(CONFIG.DISPATCH_RECHARGE_COST);
+  });
+
+  it('is not sold during a peak-demand window', () => {
+    const s = createInitialState(0);
+    s.credits = 1e6;
+    s.dispatch.charge = 0;
+    s.dispatch.peakLeft = 10;
+    expect(buyDispatchRecharge(s)).toBe(false);
+    expect(s.dispatch.charge).toBe(0);
   });
 });

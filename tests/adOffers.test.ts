@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../src/engine/state';
-import { acceptOffer, canWatchForBoost, clearOffer, grantAdBoost, tickAdOffers } from '../src/engine/adOffers';
+import {
+  acceptOffer,
+  canWatchForBoost,
+  claimOffer,
+  clearOffer,
+  grantAdBoost,
+  grantOfferBoost,
+  tickAdOffers,
+} from '../src/engine/adOffers';
 import { hydrate, serialize, validateSave } from '../src/store/save';
 import { CONFIG } from '../src/content/config';
 import type { GameState } from '../src/engine/types';
@@ -129,5 +137,28 @@ describe('save compatibility', () => {
     expect(s.ads.offer).not.toBeNull();
     const loaded = hydrate(validateSave(JSON.parse(JSON.stringify(serialize(s)))));
     expect(loaded.ads.offer).toBeNull();
+  });
+});
+
+describe('one cooldown across every placement (Codex #21)', () => {
+  it('an Agora claim withdraws a visible offer, so it cannot grant a second boost', () => {
+    const s = createInitialState(0);
+    s.ads.offer = 'power';
+    s.ads.offerLeft = 60;
+    expect(grantAdBoost(s, 'rp')).toBe(true);
+    expect(s.ads.offer).toBeNull();
+    expect(claimOffer(s)).toBeNull();
+    expect(s.boosts.powerLeft).toBe(0);
+    expect(s.ads.boostCooldown).toBe(CONFIG.AD_BOOST_COOLDOWN_SECONDS);
+  });
+
+  it('a claimed offer still pays if it would have expired during the ad', () => {
+    const s = createInitialState(0);
+    s.ads.offer = 'rp';
+    s.ads.offerLeft = 0.1;
+    const kind = claimOffer(s)!;
+    tickAdOffers(s, 5, () => 0.5); // the ad plays; the old offer would have lapsed
+    grantOfferBoost(s, kind);
+    expect(s.boosts.rpLeft).toBe(CONFIG.BOOST_SECONDS);
   });
 });

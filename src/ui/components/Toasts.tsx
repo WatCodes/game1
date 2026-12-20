@@ -15,7 +15,10 @@ function ToastCard({ toast }: { toast: Toast }) {
   const dismissToast = useGame((s) => s.actions.dismissToast);
 
   useEffect(() => {
-    blip(toast.kind);
+    // Actions play their own sound through ui/feedback (a purchase, a
+    // channel, research, a stage). Toasts only voice what happens on its own:
+    // milestones, records, warnings. Codex audit #58.
+    if (toast.kind === 'milestone' || toast.kind === 'ascend' || toast.kind === 'error') blip(toast.kind);
     const t = setTimeout(() => dismissToast(toast.id), 4000);
     return () => clearTimeout(t);
   }, [toast.id, toast.kind, dismissToast]);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
 import { DEFAULT_CONFIG, reconcile, settle, step, type SimEdge, type SimNode } from '../graph/simulation';
+import { atEvent, fx } from '../feedback';
 
 interface Viewport {
   tx: number;
@@ -508,7 +509,7 @@ export function ResearchGraph() {
                       : 'border-line text-ink-dim cursor-not-allowed'
                   }`}
                   disabled={!selected.affordable}
-                  onClick={() => buyResearchNode(selected.id)}
+                  onClick={(e) => (buyResearchNode(selected.id) ? fx.research(atEvent(e)) : fx.deny())}
                 >
                   Research — {formatShort(selected.cost)} RP
                 </button>

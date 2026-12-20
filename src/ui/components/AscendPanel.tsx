@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
+import { fx } from '../feedback';
 
 export function AscendPanel() {
   const ascendView = useGame((s) => s.display.ascend);
@@ -51,6 +52,7 @@ export function AscendPanel() {
               className="rounded border border-ascend bg-raised px-3 py-2 text-sm font-semibold text-ascend transition-colors hover:bg-ascend/10"
               onClick={() => {
                 doAscend();
+                fx.ascend();
                 setConfirming(false);
               }}
             >

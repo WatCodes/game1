@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatTime } from '../../engine/format';
 import { CONFIG } from '../../content/config';
 import { AdBoostRow } from './AdBoostRow';
+import { atEvent, fx } from '../feedback';
 
 /**
  * The Agora (design 5a). Item rows are white cards on parchment with a tinted
@@ -124,7 +125,10 @@ export function ShopPanel() {
               letterSpacing: '.16em',
               boxShadow: '0 6px 16px -6px rgba(169,120,31,.8)',
             }}
-            onClick={claimDailyReward}
+            onClick={(e) => {
+              const reward = claimDailyReward();
+              if (reward > 0) fx.claim(atEvent(e), `+${reward} CR`);
+            }}
           >
             CLAIM TRIBUTE · +{shop.nextReward} CR
           </button>

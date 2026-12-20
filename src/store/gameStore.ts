@@ -104,6 +104,7 @@ import {
   saveToStorage,
 } from './save';
 import { formatPower, formatShort, formatTime } from '../engine/format';
+import { fx } from '../ui/feedback';
 
 // ---------------------------------------------------------------------------
 // Authoritative state: a module-level mutable object the loop ticks at 20 Hz.
@@ -570,17 +571,18 @@ interface GameStore {
   offline: OfflineSummary | null;
   cinematic: Cinematic | null;
   actions: {
-    buySource: (id: Id, count: number | 'max') => void;
+    /** Units bought (0 when nothing could be bought). */
+    buySource: (id: Id, count: number | 'max') => number;
     toggleAutomation: (id: Id) => void;
     buyGridLane: (lane: GridLane) => void;
-    buyResearchNode: (id: Id) => void;
+    buyResearchNode: (id: Id) => boolean;
     authorizeNextStage: () => void;
     setRoutePct: (pct: number) => void;
     setSellPct: (pct: number) => void;
     /** Store this share (0..1] of what fits and is affordable right now. */
-    chargeBattery: (fraction: number) => void;
+    chargeBattery: (fraction: number) => boolean;
     /** Release this share (0..1] of what's held. */
-    releaseBattery: (fraction: number) => void;
+    releaseBattery: (fraction: number) => ReturnType<typeof releaseReserve>;
     /** Set or clear (null) a standing order. False if it would cross the other side. */
     setStandingOrder: (side: 'buy' | 'sell', price: number | null) => boolean;
     buyMarketUpgrade: (kind: DeskUpgrade) => void;
@@ -588,7 +590,8 @@ interface GameStore {
     setRelayAllocation: (pct: number) => void;
     doDispatch: () => ReturnType<typeof fireDispatch>;
     doAscend: () => void;
-    claimDailyReward: () => void;
+    /** CR granted (0 when already claimed today). */
+    claimDailyReward: () => number;
     buyShopBoost: (kind: 'power' | 'rp' | 'dispatch') => void;
     watchAdForBoost: (kind: AdOfferKind) => Promise<void>;
     acceptAdOffer: () => Promise<void>;
@@ -648,6 +651,7 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   const prevStages = prev.mega.stages.filter((st) => st.complete).length;
   const nextStages = next.mega.stages.filter((st) => st.complete).length;
   if (nextStages > prevStages && prev.mega.name === next.mega.name) {
+    fx.stage();
     pushToast('stage', `Stage complete: ${next.mega.stages[nextStages - 1].label}`);
   }
   if (next.mega.complete && !prev.mega.complete && prev.mega.name === next.mega.name) {
@@ -704,7 +708,9 @@ export const useGame = create<GameStore>((set) => {
     cinematic: null,
     actions: {
       buySource: (id, count) => {
-        if (buy(game, id, count) > 0) refresh();
+        const n = buy(game, id, count);
+        if (n > 0) refresh();
+        return n;
       },
       toggleAutomation: (id) => {
         const src = game.sources[id];
@@ -721,11 +727,11 @@ export const useGame = create<GameStore>((set) => {
       },
       buyResearchNode: (id) => {
         const node = game.research[id];
-        if (buyResearch(game, id)) {
-          pushToast('research', `Research complete: ${node.name}`);
-          saveToStorage(game);
-          refresh();
-        }
+        if (!buyResearch(game, id)) return false;
+        pushToast('research', `Research complete: ${node.name}`);
+        saveToStorage(game);
+        refresh();
+        return true;
       },
       authorizeNextStage: () => {
         const stage = game.megaproject.stages[game.megaproject.stagesAuthorized];
@@ -737,18 +743,20 @@ export const useGame = create<GameStore>((set) => {
       },
       chargeBattery: (fraction) => {
         const f = Math.max(0, Math.min(1, fraction));
-        if (chargeReserve(game, maxChargeWatts(game) * f)) {
-          saveToStorage(game); // stored Watts are paid for — never lose them to a crash
-          refresh();
-        }
+        if (!chargeReserve(game, maxChargeWatts(game) * f)) return false;
+        saveToStorage(game); // stored Watts are paid for — never lose them to a crash
+        refresh();
+        return true;
       },
       releaseBattery: (fraction) => {
         const f = Math.max(0, Math.min(1, fraction));
         const r = releaseReserve(game, game.reserve.stored * f);
-        if (!r) return;
-        pushToast(r.profit >= 0 ? 'milestone' : 'info', releaseToast(r.watts, r.price, r.profit, r.surge));
+        if (!r) return null;
+        // 'info' (silent): the tap already played its own sound via ui/feedback.
+        pushToast('info', releaseToast(r.watts, r.price, r.profit, r.surge));
         saveToStorage(game);
         refresh();
+        return r;
       },
       setStandingOrder: (side, price) => {
         const ok = setOrder(game, side, price);
@@ -811,6 +819,7 @@ export const useGame = create<GameStore>((set) => {
           saveToStorage(game);
           refresh();
         }
+        return reward;
       },
       buyShopBoost: (kind) => {
         const bought =

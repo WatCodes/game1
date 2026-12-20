@@ -1,5 +1,6 @@
 import { ADS, TEST_AD_UNITS } from '../content/monetization';
 import { isNative, nativePlugin, platformName } from './native';
+import { storageRead, storageWrite } from './storage';
 
 export type RewardResult = 'rewarded' | 'dismissed' | 'unavailable';
 
@@ -63,6 +64,48 @@ export interface ConsentInfo {
 let consent: ConsentInfo | null = null;
 let consentPromise: Promise<ConsentInfo | null> | null = null;
 
+const CONSENT_KEY = 'kardashev:ui:ad-consent';
+
+/**
+ * Time zones of the EEA, the UK and Switzerland, plus the Atlantic islands
+ * that belong to them. Only consulted when Google's consent check itself
+ * fails, as a conservative guess at whether a player is in a region that
+ * needs consent — see `fallbackConsent`.
+ */
+const REGULATED_ATLANTIC = ['Atlantic/Reykjavik', 'Atlantic/Canary', 'Atlantic/Madeira', 'Atlantic/Azores', 'Atlantic/Faroe'];
+
+export function inRegulatedTimeZone(tz: string): boolean {
+  return tz.startsWith('Europe/') || REGULATED_ATLANTIC.includes(tz);
+}
+
+/**
+ * What to do when UMP can't answer (offline, or an AdMob account without a
+ * published consent message — which fails the request for EVERY region, and
+ * would otherwise switch ads off worldwide).
+ *
+ * First choice: the last answer UMP gave on this device. Without one, ads are
+ * allowed only outside the EEA/UK/CH time zones. A wrong guess costs, at
+ * worst, an EU ad not shown or a non-EU ad shown — never consent assumed for
+ * someone in a regulated region by time zone.
+ */
+export function fallbackConsent(lastKnown: boolean | null, tz: string): ConsentInfo {
+  const canRequestAds = lastKnown ?? !inRegulatedTimeZone(tz);
+  return { status: 'UNKNOWN', canRequestAds };
+}
+
+function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function lastKnownConsent(): boolean | null {
+  const v = storageRead(CONSENT_KEY);
+  return v === '1' ? true : v === '0' ? false : null;
+}
+
 /** Whether the "Privacy choices" button should be offered (UMP says so). */
 export function privacyChoicesAvailable(): boolean {
   return consent?.privacyOptionsRequirementStatus === 'REQUIRED';
@@ -83,11 +126,15 @@ export function gatherAdConsent(askIfNeeded: boolean): Promise<ConsentInfo | nul
         info = { ...info, ...(await adMob.showConsentForm()) };
       }
       consent = info;
+      storageWrite(CONSENT_KEY, info.canRequestAds ? '1' : '0');
       if (info.canRequestAds) startSdk(adMob);
       return info;
     } catch (err) {
-      note('consent unavailable', err);
-      return consent;
+      note('consent check failed; using fallback', err);
+      if (consent) return consent;
+      const info = fallbackConsent(lastKnownConsent(), deviceTimeZone());
+      if (info.canRequestAds) startSdk(adMob);
+      return info;
     }
   };
   // Chain rather than overlap: the form must never be requested twice at once.

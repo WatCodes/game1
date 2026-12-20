@@ -77,10 +77,18 @@ describe('ad consent', () => {
     expect(plugin.initialize).not.toHaveBeenCalled();
   });
 
-  it('requests no ad when consent cannot be read (offline)', async () => {
-    plugin.requestConsentInfo.mockRejectedValue(new Error('offline'));
+  it('a failed check does not switch ads off worldwide', async () => {
+    // An AdMob account without a published consent message fails the check
+    // for every region. Outside Europe, ads must keep working.
     const ads = await load();
-    expect(await ads.showRewardedAd()).toBe('unavailable');
-    expect(plugin.prepareRewardVideoAd).not.toHaveBeenCalled();
+    expect(ads.fallbackConsent(null, 'America/Chicago').canRequestAds).toBe(true);
+    expect(ads.fallbackConsent(null, 'Europe/Berlin').canRequestAds).toBe(false);
+    expect(ads.fallbackConsent(null, 'Atlantic/Canary').canRequestAds).toBe(false);
+  });
+
+  it('a failed check prefers the last answer this device got', async () => {
+    const ads = await load();
+    expect(ads.fallbackConsent(false, 'America/Chicago').canRequestAds).toBe(false);
+    expect(ads.fallbackConsent(true, 'Europe/Paris').canRequestAds).toBe(true);
   });
 });

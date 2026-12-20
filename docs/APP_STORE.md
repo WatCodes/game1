@@ -38,6 +38,20 @@ submitting 1.0.4**:
 3. **Paste the 1.0.4 description** from `docs/ASO.md` (the NO NONSENSE section
    no longer says "no data collection").
 
+**Consent check failing (seen on the Simulator, 2026-12-20):** UMP's request
+reached Google and was rejected, with the reason hidden by the plugin — most
+likely because no consent message is published yet (step 1). The game then
+falls back to the device's last answer, or, with none, allows ads only outside
+European time zones (`fallbackConsent`), so a failure never switches ads off
+worldwide. After step 1, confirm on a device that the check succeeds.
+
+**Dependencies (1.0.4):** Capacitor core/ios/android/cli moved to 8.6.3 for
+GHSA "remote content can be loaded at the app origin via the internal HTTP
+proxy path" (fixed in 8.4.3). Three advisories remain, all inside
+`@capacitor/cli`'s build-time tooling (tar, glob, minimatch), fixable only by
+major bumps Capacitor hasn't adopted; they never ship in the app. Vite/Vitest
+dev-server advisories likewise need majors and are dev-only.
+
 Test with an EU debug geography before release if possible: the form should
 show once after the intro, declining should still grant every bonus, and
 **Field Manual → Ad privacy choices** should reopen it.

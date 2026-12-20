@@ -105,6 +105,7 @@ import {
 } from './save';
 import { formatPower, formatShort, formatTime } from '../engine/format';
 import { fx } from '../ui/feedback';
+import { maybeAskForReview } from '../platform/review';
 
 // ---------------------------------------------------------------------------
 // Authoritative state: a module-level mutable object the loop ticks at 20 Hz.
@@ -936,7 +937,10 @@ export const useGame = create<GameStore>((set) => {
         clearOffer(game);
         refresh();
       },
-      dismissCinematic: () => set({ cinematic: null }),
+      dismissCinematic: () => {
+        set({ cinematic: null });
+        maybeAskForReview(game.stats.ascensions);
+      },
       dismissToast: (id) => set((st) => ({ toasts: st.toasts.filter((t) => t.id !== id) })),
       exportSaveString: () => exportSave(game),
       importSaveString: (encoded) => {

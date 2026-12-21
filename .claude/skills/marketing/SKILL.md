@@ -5,9 +5,14 @@ description: Draft Electric Cats marketing posts (TikTok/Reels/Shorts scripts, R
 
 # Electric Cats marketing
 
-You draft. Wyatt approves and posts. **Never post, publish or send anything to a
-social platform yourself**, and never mark a draft approved or posted. Those are
-his calls.
+You draft; Wyatt approves. **Never approve anything on his behalf** — not a
+script, not a video — and never mark a draft approved.
+
+Since 2026-12-20 the video factory and auto-poster run on approvals
+(docs/MARKETING_FACTORY.md): a video is posted **only** after Wyatt approves the
+finished video in the Desk (`video.status: "approved"`), and only to YouTube,
+TikTok and Instagram through `marketing/poster/`. Everything else — Reddit, X,
+Discord, any text post — Wyatt still posts himself.
 
 ## The Content Desk
 
@@ -31,6 +36,9 @@ Drafts live in the Content Desk artifact's database:
 | `why` | one sentence on why this post, this week |
 | `feedback` | Wyatt's notes when he sends one back (read-only for you) |
 | `metrics` | `{views, likes, comments, installs}`, which Wyatt logs |
+| `geminiPrompt` | video posts: an optional Gemini video prompt for a 4–6 s hook shot (no UI, no gameplay — a cinematic cat/lightning moment) |
+| `scenes` | video posts, optional: capture scene ids (`npx tsx marketing/factory/capture.ts list`); inferred from the script if absent |
+| `video` | set by the factory and poster: `{status: queued\|rendering\|ready\|redo\|approved\|failed, assetId, url, notes, error, posts: {youtube: {id, url, state}}}`. Only Wyatt sets `ready→approved` and `ready→redo`. |
 
 **`ideas/<id>`**: `{text, pillar, source: "claude"|"you", used}`. Wyatt's ideas
 (`source: "you"`) go first.
@@ -90,9 +98,13 @@ gambling. Apple rejected 1.0 over a gambling declaration (see
 
 ## Platform notes
 
-- **TikTok / Reels / Shorts:** one vertical video, 10–20 s, posted to all three.
-  Real phone screen recordings beat edited trailers. Text on screen, because
-  most people watch muted. The first frame has to make sense on its own.
+- **TikTok / Reels / Shorts:** one vertical video, 15–30 s, posted to all three.
+  The factory makes it from real gameplay, so write scripts around the
+  recorder's scenes (buy-spree, altar, walter, ascend, eras, pantheon). Text on
+  screen, because most people watch muted. The first frame has to make sense on
+  its own. If a shot needs the real Walter, say "real Walter" — the factory
+  then waits for Wyatt's clips in `marketing/inbox/<id>/`. Add a `geminiPrompt`
+  only when an AI hook clearly helps; never one that shows the game's UI.
 - **Reddit (r/incremental_games):** dev-honest, specific about mechanics, asks
   for feedback, discloses solo dev and monetization. Remind Wyatt to check the
   subreddit's self-promotion rules that day and to reply to comments for the

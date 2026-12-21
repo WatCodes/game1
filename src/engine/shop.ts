@@ -1,6 +1,7 @@
 import { CONFIG } from '../content/config';
 import type { GameState, Num } from './types';
 import { canAfford } from './formulas';
+import { boostLengthMult } from './pantheon';
 
 /** Local calendar day, e.g. "2026-7-6" — daily rewards reset at local midnight. */
 export function dayKey(nowMs: number): string {
@@ -40,14 +41,14 @@ export function claimDaily(s: GameState, nowMs: number): Num {
 export function buyPowerBoost(s: GameState): boolean {
   if (!canAfford(s.credits, CONFIG.BOOST_POWER_COST)) return false;
   s.credits -= CONFIG.BOOST_POWER_COST;
-  s.boosts.powerLeft += CONFIG.BOOST_SECONDS;
+  s.boosts.powerLeft += CONFIG.BOOST_SECONDS * boostLengthMult(s);
   return true;
 }
 
 export function buyRpBoost(s: GameState): boolean {
   if (!canAfford(s.credits, CONFIG.BOOST_RP_COST)) return false;
   s.credits -= CONFIG.BOOST_RP_COST;
-  s.boosts.rpLeft += CONFIG.BOOST_SECONDS;
+  s.boosts.rpLeft += CONFIG.BOOST_SECONDS * boostLengthMult(s);
   return true;
 }
 

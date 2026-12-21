@@ -1,6 +1,8 @@
 import { CONFIG } from '../content/config';
 import type { GameState, Id, ResearchNode } from './types';
 import { accretionOutputMult, accretionUpkeepMult, relayPowerMult, relayRpMult } from './tierTwists';
+import { giftValue } from './pantheon';
+import { patronCreditMult, patronRpMult } from './patron';
 
 /**
  * Aggregated effects of all purchased research — recomputed on read, never
@@ -80,6 +82,14 @@ export function researchModifiers(s: GameState): ResearchModifiers {
   mods.globalMult *= accretionOutputMult(s) * relayPowerMult(s);
   mods.upkeepMult *= accretionUpkeepMult(s);
   mods.rpMult *= relayRpMult(s);
+  // Permanent gifts and the Patron ride the same bag, so offline credit and
+  // every display pick them up with no extra plumbing (docs/LEGACY.md).
+  mods.globalMult *= 1 + giftValue(s, 'output');
+  mods.creditMult *= (1 + giftValue(s, 'credits')) * patronCreditMult(s);
+  mods.rpMult *= (1 + giftValue(s, 'research')) * patronRpMult(s);
+  mods.megaCostMult *= 1 - giftValue(s, 'wonderCost');
+  mods.upkeepMult *= 1 - giftValue(s, 'upkeep');
+  mods.offlineBonusSeconds += giftValue(s, 'offlineHours') * 3600;
   return mods;
 }
 

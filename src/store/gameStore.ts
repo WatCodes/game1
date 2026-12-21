@@ -44,7 +44,12 @@ import {
 } from '../engine/arbitrage';
 import { effectiveRoutePct, effectiveSellPct, isUnlocked, setRail } from '../engine/unlocks';
 import { nextObjective, type Objective } from '../engine/objectives';
-import { showRewardedAd, shouldGrantReward } from '../platform/ads';
+import { showRewardedAd, shouldGrantReward, type RewardResult } from '../platform/ads';
+import { buyGift, canBuyGift, giftCost, giftLevel, isGiftUnlocked, kpBalance } from '../engine/pantheon';
+import { patronCapReached, patronCountedToday, patronTier, recordFinishedAd } from '../engine/patron';
+import { advanceQuests, currentQuest, questReward, skipQuest } from '../engine/quests';
+import { GIFTS, GIFT_BY_ID } from '../content/pantheon';
+import type { QuestTarget } from '../content/quests';
 import {
   bindingConstraint,
   buyGridUpgrade,
@@ -203,6 +208,17 @@ export interface DisplaySnapshot {
   // Progressive disclosure — which systems the player has met yet.
   unlocks: { board: boolean; gridDemand: boolean; transmission: boolean };
   objective: Objective | null; // the single "what now?" line
+  /** The quest chain's head — shown in place of `objective` until the chain runs out. */
+  quest: { id: Id; text: string; target: QuestTarget; reward: number; skippable: boolean } | null;
+  /** docs/LEGACY.md */
+  pantheon: {
+    balance: number; // KP available to spend
+    gifts: {
+      id: Id; god: string; name: string; desc: string; level: number; max: number;
+      cost: number; unlocked: boolean; unlockTier: number; affordable: boolean;
+    }[];
+  };
+  patron: { ads: number; tier: number; today: number; cap: number; capReached: boolean; tier1: number; tier2: number };
   // The Dispatch Board: how live generation is split, and the market it sells into.
   board: {
     sellPct: number; // Sell rail (0..1)
@@ -277,6 +293,11 @@ export interface Toast {
   id: number;
   kind: 'milestone' | 'research' | 'stage' | 'ascend' | 'info' | 'error';
   text: string;
+}
+
+function questView(s: GameState): DisplaySnapshot['quest'] {
+  const q = currentQuest(s);
+  return q ? { id: q.id, text: q.text, target: q.target, reward: questReward(s, q), skippable: !!q.skippable } : null;
 }
 
 function buildDisplay(s: GameState): DisplaySnapshot {
@@ -367,6 +388,27 @@ function buildDisplay(s: GameState): DisplaySnapshot {
       transmission: isUnlocked(s, 'transmission'),
     },
     objective: nextObjective(s),
+    quest: questView(s),
+    pantheon: {
+      balance: kpBalance(s),
+      gifts: GIFTS.map((g) => {
+        const level = giftLevel(s, g.id);
+        return {
+          id: g.id, god: g.god, name: g.name, desc: g.desc, level, max: g.maxLevel,
+          cost: giftCost(s, g.id), unlocked: isGiftUnlocked(s, g.id), unlockTier: g.unlockTier,
+          affordable: canBuyGift(s, g.id),
+        };
+      }),
+    },
+    patron: {
+      ads: s.patron.ads,
+      tier: patronTier(s),
+      today: patronCountedToday(s),
+      cap: CONFIG.PATRON_DAILY_CAP,
+      capReached: patronCapReached(s),
+      tier1: CONFIG.PATRON_TIER1_ADS,
+      tier2: CONFIG.PATRON_TIER2_ADS,
+    },
     board: {
       sellPct: effectiveSellPct(s),
       projPct: effectiveRoutePct(s),
@@ -577,6 +619,8 @@ interface GameStore {
     toggleAutomation: (id: Id) => void;
     buyGridLane: (lane: GridLane) => void;
     buyResearchNode: (id: Id) => boolean;
+    buyPantheonGift: (id: Id) => boolean;
+    skipCurrentQuest: () => void;
     authorizeNextStage: () => void;
     setRoutePct: (pct: number) => void;
     setSellPct: (pct: number) => void;
@@ -633,6 +677,19 @@ function releaseToast(watts: Num, price: number, profit: Num, surge: number, byO
   const who = byOrder ? 'Sell order filled: ' : 'Released ';
   const lit = surge >= 1 ? ` · Surge +${formatTime(surge)}` : '';
   return `${who}${formatPower(watts)} at ${price.toFixed(2)} CR/W — ${sign}${formatShort(Math.round(profit))} CR${lit}`;
+}
+
+/**
+ * Count an ad toward the Patron only when the SDK reported the reward — not a
+ * dismissal, and not the 'unavailable' grant that stands in for a missing ad.
+ * Saved at once so a crash can't lose a counted ad. docs/LEGACY.md.
+ */
+function countFinishedAd(result: RewardResult): void {
+  if (result !== 'rewarded') return;
+  const reached = recordFinishedAd(game);
+  if (reached === 1) pushToast('ascend', `🏛 Patron's gift unlocked — Credits ×${CONFIG.PATRON_MULT} forever`);
+  if (reached === 2) pushToast('ascend', `🏛 Patron's second gift — Research ×${CONFIG.PATRON_MULT} forever`);
+  saveToStorage(game);
 }
 
 const boostToast = (kind: AdOfferKind) =>
@@ -694,6 +751,11 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
 /** Snapshot the authoritative state into React. The loop calls this at ~12 Hz. */
 export function publishDisplay(): void {
   const prev = useGame.getState().display;
+  const completed = advanceQuests(game);
+  for (const { quest, credits } of completed) {
+    pushToast('milestone', `✓ ${quest.text} — +${formatShort(credits)} CR`);
+  }
+  if (completed.length) saveToStorage(game);
   const next = buildDisplay(game);
   detectTransitions(prev, next);
   useGame.setState({ display: next });
@@ -733,6 +795,21 @@ export const useGame = create<GameStore>((set) => {
         saveToStorage(game);
         refresh();
         return true;
+      },
+      buyPantheonGift: (id) => {
+        const g = GIFT_BY_ID[id];
+        if (!g || !buyGift(game, id)) return false;
+        pushToast('milestone', `${g.god}'s gift: ${g.name} — level ${giftLevel(game, id)}`);
+        saveToStorage(game);
+        refresh();
+        return true;
+      },
+      skipCurrentQuest: () => {
+        const q = currentQuest(game);
+        if (q && skipQuest(game, q.id)) {
+          saveToStorage(game);
+          refresh();
+        }
       },
       authorizeNextStage: () => {
         const stage = game.megaproject.stages[game.megaproject.stagesAuthorized];
@@ -880,6 +957,7 @@ export const useGame = create<GameStore>((set) => {
         try {
           const summary = useGame.getState().offline;
           const result = await showRewardedAd();
+          countFinishedAd(result);
           if (summary && summary.creditsGained > 0 && shouldGrantReward(result)) {
             game.credits += summary.creditsGained;
             saveToStorage(game);
@@ -903,6 +981,7 @@ export const useGame = create<GameStore>((set) => {
         adInFlight = true;
         try {
           const result = await showRewardedAd();
+          countFinishedAd(result);
           if (!shouldGrantReward(result)) return;
           // False if the cooldown was claimed meanwhile: then say nothing,
           // rather than toast a boost that wasn't given.
@@ -924,6 +1003,7 @@ export const useGame = create<GameStore>((set) => {
         refresh();
         try {
           const result = await showRewardedAd();
+          countFinishedAd(result);
           if (!shouldGrantReward(result)) return;
           grantOfferBoost(game, kind);
           pushToast('info', boostToast(kind));

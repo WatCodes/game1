@@ -14,6 +14,7 @@ import { MegaprojectPanel } from './components/MegaprojectPanel';
 import { MarketPanel } from './components/MarketPanel';
 import { ShopPanel } from './components/ShopPanel';
 import { AscendPanel } from './components/AscendPanel';
+import { PantheonPanel } from './components/PantheonPanel';
 import { DataControls } from './components/DataControls';
 import { AchievementsList } from './components/AchievementsList';
 import { LeaderboardsButton } from './components/LeaderboardsButton';
@@ -110,7 +111,15 @@ export default function App() {
           <div className="pointer-events-auto">
             <PowerMeter />
             <ResourceBar />
-            <ObjectiveStrip />
+            <ObjectiveStrip
+              onOpen={(target) => {
+                setHelpOpen(false);
+                if (target === 'sources') {
+                  setPopup(null);
+                  setSheetOpen(true);
+                } else setPopup(target);
+              }}
+            />
             {/* Only shows when output is actually being thrown away, and is
                 itself the route to the fix — the Transmission lanes live inside
                 the sources sheet, which is collapsed by default. */}
@@ -188,6 +197,9 @@ export default function App() {
             {popup === 'ascend' && (
               <>
                 <AscendPanel />
+                <div className="px-3 pb-3">
+                  <PantheonPanel />
+                </div>
                 <div className="flex flex-col gap-2 px-3 pb-3">
                   <LeaderboardsButton />
                   <AchievementsList />

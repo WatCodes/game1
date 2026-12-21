@@ -1,5 +1,6 @@
 import { CONFIG } from '../content/config';
 import type { AdOfferKind, GameState } from './types';
+import { boostLengthMult } from './pantheon';
 
 /**
  * Pacing and payout for rewarded-ad placements.
@@ -50,8 +51,9 @@ export function grantAdBoost(s: GameState, kind: AdOfferKind): boolean {
 }
 
 function addBoost(s: GameState, kind: AdOfferKind): void {
-  if (kind === 'power') s.boosts.powerLeft += CONFIG.BOOST_SECONDS;
-  else s.boosts.rpLeft += CONFIG.BOOST_SECONDS;
+  const seconds = CONFIG.BOOST_SECONDS * boostLengthMult(s);
+  if (kind === 'power') s.boosts.powerLeft += seconds;
+  else s.boosts.rpLeft += seconds;
   s.ads.boostCooldown = CONFIG.AD_BOOST_COOLDOWN_SECONDS;
 }
 

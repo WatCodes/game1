@@ -187,6 +187,11 @@ export interface GameState {
     offerLeft: number; // seconds before an ignored offer withdraws itself
   };
   daily: { lastClaimDay: string; streak: number }; // local YYYY-MM-DD
+  // docs/LEGACY.md — everything below survives ascension.
+  kpSpent: number; // KP spent in the Pantheon; `kp` stays the lifetime total
+  pantheon: Record<Id, number>; // gift id → level bought
+  patron: { ads: number; day: string; today: number }; // finished ads: total, and today's count
+  quests: Id[]; // quest ids completed, in order
   achievements: Id[]; // earned records — permanent, +bonus each
   lastSaved: number; // epoch ms
   stats: { lifetimePower: Num; ascensions: number; startedAt: number };

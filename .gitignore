@@ -12,3 +12,10 @@ coverage/
 # GADApplicationIdentifier by hand, which a fresh `cap add ios` would not
 # recreate. android/ has no hand-edited config yet, so it stays generated.
 android/
+
+# Video factory working files (docs/MARKETING_FACTORY.md)
+marketing/out/
+marketing/inbox/*
+!marketing/inbox/.gitkeep
+marketing/audio/*
+!marketing/audio/.gitkeep

@@ -90,6 +90,11 @@ export const CONFIG = {
   AD_OFFER_GAP_MIN_SECONDS: 900, // earliest a fresh offer can surface
   AD_OFFER_GAP_MAX_SECONDS: 1800, // latest — randomised so it never feels metronomic
   AD_OFFER_LIFETIME_SECONDS: 120, // an ignored offer withdraws itself rather than nagging
+  // The Patron (docs/LEGACY.md): finished ads unlock permanent multipliers.
+  PATRON_TIER1_ADS: 10, // ×2 Credits for good
+  PATRON_TIER2_ADS: 20, // ×2 Research for good
+  PATRON_MULT: 2,
+  PATRON_DAILY_CAP: 6, // finished ads counted per local day — the unlock spans a few visits
   // Per-tier mechanical twists (GAME_DESIGN §8) — each inert outside its tier
   LAUNCH_WINDOW_DURATION_SECONDS: 20, // T3: orbital purchases avoid the surcharge
   LAUNCH_GAP_MIN_SECONDS: 60,

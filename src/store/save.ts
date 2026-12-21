@@ -9,6 +9,8 @@ import { defaultTierTwistState } from '../engine/tierTwists';
 import { buildSources } from '../content/sources';
 import { buildMegaproject } from '../content/megaprojects';
 import { ACHIEVEMENTS } from '../content/achievements';
+import { GIFT_BY_ID } from '../content/pantheon';
+import { QUESTS } from '../content/quests';
 import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
 
 const SAVE_KEY = 'kardashev:v1';
@@ -53,6 +55,12 @@ export interface SaveData {
   // deliberately does not require it.
   ads?: { boostCooldown: number; nextOfferIn: number; offer: AdOfferKind | null; offerLeft: number };
   daily: { lastClaimDay: string; streak: number };
+  // docs/LEGACY.md (1.0.5). Optional like `ads`: absent on older saves, which
+  // hydrate with nothing spent, no gifts, no Patron ads and no quests done.
+  kpSpent?: number;
+  pantheon?: Record<Id, number>;
+  patron?: { ads: number; day: string; today: number };
+  quests?: Id[];
   achievements: Id[];
   lastSaved: number;
   stats: { lifetimePower: Num; ascensions: number; startedAt: number };
@@ -91,6 +99,17 @@ const orderPrice = (v: unknown): number | null =>
  * than guessed at, and a crossed pair (buy ≥ sell) loses its buy side — the
  * engine refuses to set one, so a save must not be able to smuggle one in.
  */
+/** Known gifts only, levels clamped to each gift's cap. */
+function hydratePantheon(raw: unknown): Record<Id, number> {
+  const out: Record<Id, number> = {};
+  if (!isRecord(raw)) return out;
+  for (const [id, lvl] of Object.entries(raw)) {
+    const g = GIFT_BY_ID[id];
+    if (g && typeof lvl === 'number' && Number.isFinite(lvl) && lvl > 0) out[id] = Math.min(g.maxLevel, Math.floor(lvl));
+  }
+  return out;
+}
+
 function hydrateDesk(raw: unknown): DeskState {
   const d = defaultDesk();
   if (!isRecord(raw)) return d;
@@ -164,6 +183,10 @@ export function serialize(s: GameState): SaveData {
     boosts: { ...s.boosts },
     ads: { ...s.ads },
     daily: { ...s.daily },
+    kpSpent: s.kpSpent,
+    pantheon: { ...s.pantheon },
+    patron: { ...s.patron },
+    quests: [...s.quests],
     achievements: [...s.achievements],
     lastSaved: s.lastSaved,
     stats: { ...s.stats },
@@ -283,6 +306,16 @@ export function hydrate(save: SaveData): GameState {
     lastClaimDay: typeof save.daily?.lastClaimDay === 'string' ? save.daily.lastClaimDay : '',
     streak: Math.max(0, Math.floor(save.daily?.streak ?? 0)),
   };
+  s.pantheon = hydratePantheon(save.pantheon);
+  // Never more than earned: a corrupt kpSpent must not mint a balance.
+  s.kpSpent = Math.max(0, Math.min(s.kp, finiteOr(save.kpSpent, 0)));
+  s.patron = {
+    ads: Math.max(0, Math.floor(finiteOr(save.patron?.ads, 0))),
+    day: typeof save.patron?.day === 'string' ? save.patron.day : '',
+    today: Math.max(0, Math.floor(finiteOr(save.patron?.today, 0))),
+  };
+  const knownQuests = new Set(QUESTS.map((q) => q.id));
+  s.quests = Array.isArray(save.quests) ? save.quests.filter((id) => knownQuests.has(id)) : [];
   const knownAchievements = new Set(ACHIEVEMENTS.map((a) => a.id));
   s.achievements = save.achievements.filter((id) => knownAchievements.has(id));
   reapplyPurchasedEffects(s); // restore automation managers

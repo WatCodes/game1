@@ -37,7 +37,7 @@ export function AscendPanel() {
           </div>
           <div className="rounded border border-line p-2">
             <div className="font-semibold uppercase tracking-wide text-ok">Keeps</div>
-            Kardashev Points · all research · RP
+            Kardashev Points · all research · RP · Pantheon gifts
           </div>
         </div>
 

@@ -16,6 +16,7 @@ import { boostPowerMult } from './shop';
 import { achievementMult } from './achievements';
 import { deliverPower } from './grid';
 import { launchCostMult } from './tierTwists';
+import { altarChargeMult } from './pantheon';
 import { brownoutMult, gridPrice } from './market';
 import { effectiveRoutePct, effectiveSellPct } from './unlocks';
 
@@ -245,7 +246,7 @@ export function buyDispatchRecharge(s: GameState): boolean {
 /** Advance dispatch charge and the peak-demand window clock by dt seconds. */
 export function tickDispatch(s: GameState, dt: number, rand: () => number = Math.random): void {
   const d = s.dispatch;
-  d.charge = Math.min(1, d.charge + dt / CONFIG.DISPATCH_CHARGE_SECONDS);
+  d.charge = Math.min(1, d.charge + (dt * altarChargeMult(s)) / CONFIG.DISPATCH_CHARGE_SECONDS);
   if (d.peakLeft > 0) {
     d.peakLeft = Math.max(0, d.peakLeft - dt);
   } else {

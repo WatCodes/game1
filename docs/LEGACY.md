@@ -1,0 +1,62 @@
+# Legacy systems — the long game (1.0.5)
+
+Decided 2026-12-20. The pacing bot (`.audit/pace.ts`, a greedy player with no
+offline time) finished all eight authored eras in ~6½ hours, after which the
+game was "Aether N" with nothing new and KP was only ever a multiplier — no
+choice between ascensions. Three systems address that. All of them survive
+ascension and live in `GameState` as optional save fields (absent on a 1.0.4
+save → nothing spent, nothing owned).
+
+## 1. The Pantheon — permanent gifts for KP
+
+`content/pantheon.ts`, `engine/pantheon.ts`, `ui/components/PantheonPanel.tsx`
+(in the Ascend popup).
+
+- **Spending KP never weakens you.** `s.kp` stays the *lifetime* total and keeps
+  driving the prestige multiplier, the Wonder's prestige scaling and the
+  leaderboard. `s.kpSpent` tracks what the Pantheon took; the balance is the
+  difference. Buying is a pure gain, so the only question is *which* gift.
+- **Gods unlock across the ladder** (T1 → T12), so the Aether tail — which had
+  no content — now unlocks Demeter, Hephaestus and Chronos.
+- **Three income gifts never cap** (Plutus +25% CR, Athena +25% RP, Hephaestus
+  +10% output, each ×3 cost per level). KP grows ~×4.5 per tier, so every later
+  era still buys a level or so: a standing goal in the endless tail. The rest
+  cap; the bot maxes them between T5 and T15.
+- Effects ride `researchModifiers` (the one bag every consumer, offline
+  included, already reads). Hermes/Atlas apply in `ascend` via
+  `applyAscendGifts`; Zeus in `tickDispatch`; Chronos wherever a boost is added.
+
+**Measured (bot, gifts bought greedily):** authored content ends at ~5h40m
+(was 5h54m); T19 at ~27h (was ~38h). The tree adds goals and choices but does
+not lengthen the climb by itself — pacing is a separate lever if needed.
+
+## 2. The Patron — finished ads unlock permanent multipliers
+
+`engine/patron.ts`, `ui/components/PatronCard.tsx` (in the Agora), counted in
+the store's `countFinishedAd`.
+
+- **10 finished ads → Credits ×2 forever; 20 → Research ×2 forever.**
+- **Only finished ads count** — the SDK's reward callback (`'rewarded'`). Never
+  a dismissed ad, and never the `'unavailable'` grant that stands in for a
+  missing ad (web build, no fill). Saved immediately after counting.
+- **Daily cap: 6** counted per local day, so the unlock spans a few visits.
+- No button of its own: every placement already pays something, and each
+  finished ad also counts here.
+- **Not built yet: the $1.99 shortcut.** In-app purchases need the Paid Apps
+  Agreement, banking and tax forms in App Store Connect (account-holder steps)
+  and a StoreKit plugin. Add as a separate release once those exist.
+
+## 3. The quest chain
+
+`content/quests.ts`, `engine/quests.ts`, `ui/components/ObjectiveStrip.tsx`.
+
+- Twenty small goals, one at a time, in the "what now?" strip. **Tapping a
+  quest opens the panel where it's done.** Each pays Credits in units of the
+  current era's cheapest generator, so a late completion still matters.
+- Only completions are stored. Conditions are read from state, so a goal met
+  earlier (or offline) completes the moment the chain reaches it.
+- **Ad quests are always skippable** (no reward for a skip) — the listing
+  promises no progress behind an ad, and the chain is progress. A test enforces
+  it.
+- After the chain, the strip falls back to `nextObjective` as before. The
+  tutorial coach marks (docs/TUTORIAL.md) are unchanged and run alongside.

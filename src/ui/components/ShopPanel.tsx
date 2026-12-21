@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatTime } from '../../engine/format';
 import { CONFIG } from '../../content/config';
 import { AdBoostRow } from './AdBoostRow';
+import { PatronCard } from './PatronCard';
 import { atEvent, fx } from '../feedback';
 
 /**
@@ -145,6 +146,7 @@ export function ShopPanel() {
       {/* Above the paid boosts on purpose: the free option should not be the
           thing you find only after deciding to spend. */}
       <AdBoostRow />
+      <PatronCard />
       <Item
         icon={
           <Tile tint="rgba(52,211,153,.12)" border="rgba(52,150,110,.4)" color="#2e9c73">

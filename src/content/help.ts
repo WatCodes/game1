@@ -97,6 +97,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     body: [
       'Ascending resets sources, stored power and the megaproject. You keep Kardashev Points, research and Research Points.',
       'Kardashev Points multiply output forever. Ascending is always a gain — the reset is the point.',
+      'Spend Kardashev Points in the Pantheon (on the Ascend screen) on gifts that last forever. Spending never lowers the bonus — that counts every KP you’ve ever earned.',
     ],
   },
   {

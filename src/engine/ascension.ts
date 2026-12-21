@@ -3,6 +3,7 @@ import { CONFIG } from '../content/config';
 import { kpGain, prestigeMult, sourceCost } from './formulas';
 import { isMegaprojectComplete } from './megaproject';
 import { reapplyPurchasedEffects } from './research';
+import { applyAscendGifts } from './pantheon';
 import { defaultTierTwistState } from './tierTwists';
 import { getTier } from '../content/tiers';
 import { buildSources } from '../content/sources';
@@ -26,7 +27,8 @@ function seedCredits(tier: number): number {
 /**
  * Reset: sources, power, runPower, megaproject (per-run milestones are
  * derived, so they reset with runPower/owned). Keep: KP, purchased research,
- * RP, Credits, the Market desk, daily streak, stats.
+ * RP, Credits, the Market desk, daily streak, stats, and everything in
+ * docs/LEGACY.md (Pantheon gifts, the Patron, quests).
  */
 export function ascend(s: GameState): number {
   if (!canAscend(s)) return 0;
@@ -43,6 +45,7 @@ export function ascend(s: GameState): number {
   s.grid = { vLevel: 0, aLevel: 0, rLevel: 0 }; // infrastructure is rebuilt each era
   Object.assign(s, defaultTierTwistState()); // tier twists are era-scoped too
   s.stats.ascensions += 1;
+  applyAscendGifts(s); // Hermes' free generators, Atlas' kept grid
   reapplyPurchasedEffects(s); // restore managers for any automation research
   return gained;
 }

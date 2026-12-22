@@ -50,8 +50,8 @@ export function AscendPanel() {
             <button
               className="btn btn-violet sheen px-3 py-2.5 font-display text-[16px]"
               onClick={() => {
-                doAscend();
-                fx.ascend();
+                doAscend(); // the overlay plays the rest
+                fx.gather();
                 setConfirming(false);
               }}
             >

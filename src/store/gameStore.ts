@@ -8,6 +8,7 @@ import { createInitialState } from '../engine/state';
 import {
   buy,
   buyDispatchRecharge,
+  catchSpark,
   deliveredGain,
   dispatchRechargeCost,
   fireDispatch,
@@ -99,6 +100,7 @@ import {
   dayKey,
 } from '../engine/shop';
 import { ACHIEVEMENTS } from '../content/achievements';
+import { WARDROBE } from '../content/wardrobe';
 import { achievementMult } from '../engine/achievements';
 import {
   clearStorage,
@@ -273,6 +275,9 @@ export interface DisplaySnapshot {
   };
   achievements: { id: Id; name: string; desc: string; earned: boolean }[];
   achievementMult: number;
+  /** Walter's hat, and the counts the Colony page shows. */
+  hat: Id | null;
+  counts: { strikes: number; sparks: number; boops: number; meals: number };
   lifetimePower: Num;
   grid: {
     generation: Num;
@@ -458,6 +463,8 @@ function buildDisplay(s: GameState): DisplaySnapshot {
     shop: buildShopView(s),
     achievements: ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, desc: a.desc, earned: s.achievements.includes(a.id) })),
     achievementMult: achievementMult(s),
+    hat: s.hat,
+    counts: { strikes: s.stats.strikes, sparks: s.stats.sparks, boops: s.stats.boops, meals: s.stats.meals },
     lifetimePower: s.stats.lifetimePower,
     grid: buildGridView(s, mods),
     tierTwist: buildTierTwistView(s),
@@ -603,6 +610,8 @@ export type DevCheat =
   | 'nextTier';
 
 export interface Cinematic {
+  fromTier: number;
+  toTier: number;
   fromEra: string; // the age being left behind — the title card strikes it through
   era: string;
   scaleCopy: string;
@@ -636,6 +645,13 @@ interface GameStore {
     setAccretionFeedRate: (rate: number) => void;
     setRelayAllocation: (pct: number) => void;
     doDispatch: () => ReturnType<typeof fireDispatch>;
+    /** A spark mouse was caught. Null when there's nothing to sell yet. */
+    catchSparkMouse: (gold: boolean) => ReturnType<typeof catchSpark>;
+    /** Small pleasures: they count toward Records and nothing else. */
+    petCat: () => void;
+    fillBowl: () => void;
+    /** False if Walter hasn't earned it. */
+    wearHat: (id: Id | null) => boolean;
     doAscend: () => void;
     /** CR granted (0 when already claimed today). */
     claimDailyReward: () => number;
@@ -705,6 +721,7 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   for (const src of next.sources) {
     const old = prev.sources.find((p) => p.id === src.id);
     if (old && src.milestoneMult > old.milestoneMult) {
+      fx.levelUp();
       pushToast('milestone', `${src.name} ×2 — ${src.owned} owned`);
     }
   }
@@ -745,7 +762,8 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   }
   for (const a of next.achievements) {
     if (a.earned && !prev.achievements.find((p) => p.id === a.id)?.earned) {
-      pushToast('ascend', `Record: ${a.name} — output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%`);
+      const hat = WARDROBE.find((h) => h.record === a.id);
+      pushToast('ascend', `Record: ${a.name} — output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%${hat ? `, and a ${hat.name} for Walter` : ''}`);
     }
   }
 }
@@ -879,6 +897,29 @@ export const useGame = create<GameStore>((set) => {
         }
         return result;
       },
+      catchSparkMouse: (gold) => {
+        const result = catchSpark(game, gold);
+        if (result) {
+          saveToStorage(game);
+          refresh();
+        }
+        return result;
+      },
+      // No save or refresh of their own: the next tick and autosave carry them.
+      petCat: () => {
+        game.stats.boops += 1;
+      },
+      fillBowl: () => {
+        game.stats.meals += 1;
+      },
+      wearHat: (id) => {
+        const hat = WARDROBE.find((h) => h.id === id);
+        if (id !== null && (!hat || !game.achievements.includes(hat.record))) return false;
+        game.hat = id;
+        saveToStorage(game);
+        refresh();
+        return true;
+      },
       doAscend: () => {
         const before = game.tier;
         const fromEra = getTier(before).era;
@@ -886,7 +927,7 @@ export const useGame = create<GameStore>((set) => {
         if (game.tier !== before) {
           const t = getTier(game.tier);
           set({
-            cinematic: { fromEra, era: t.era, scaleCopy: t.scaleCopy, kardashevLabel: t.kardashevLabel, kpGained: gained },
+            cinematic: { fromTier: before, toTier: game.tier, fromEra, era: t.era, scaleCopy: t.scaleCopy, kardashevLabel: t.kardashevLabel, kpGained: gained },
           });
           saveToStorage(game);
           refresh();

@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { ageFor, paintWonder } from '../world/ages';
+import { ageFor } from '../world/ages';
+import { paintBuilders, paintWonder } from '../world/wonders';
 
 /** The Wonder up close: the same drawing that stands behind the courtyard. */
-export function WonderView({ progress, tier, label }: { progress: number; tier: number; label: string }) {
+export function WonderView({ progress, tier, label, building }: { progress: number; tier: number; label: string; building: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef(progress);
   live.current = progress;
+  const busy = useRef(building);
+  busy.current = building;
 
   useEffect(() => {
     const c = ref.current;
@@ -37,8 +40,9 @@ export function WonderView({ progress, tier, label }: { progress: number; tier: 
       ctx.fill();
       ctx.save();
       ctx.translate(w / 2, h - 20);
-      ctx.scale(1.12, 1.12);
-      paintWonder(ctx, age, 0, 0, shown, now / 1000);
+      ctx.scale(1.02, 1.02);
+      const site = paintWonder(ctx, age, tier, 0, 0, shown, now / 1000);
+      if (site && busy.current) paintBuilders(ctx, site, now / 1000);
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };

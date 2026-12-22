@@ -15,7 +15,13 @@ branch. That look read as generic, and the courtyard was CSS boxes behind a rail
 
 | | |
 |---|---|
-| `src/ui/world/` | The courtyard: one canvas. `world.ts` simulates and draws, `cat.ts` is the cat rig, `stations.ts` the power sources, `ages.ts` the eight ages and the Wonder. |
+| `src/ui/world/world.ts` | The courtyard: one canvas that simulates and draws. |
+| `world/cat.ts`, `hats.ts`, `roster.ts` | The cat rig, what cats wear, and who each one is. |
+| `world/stations.ts`, `props.ts` | Power sources and how they grow; bowl, lamps, cat tree, spark mouse, storm, air. |
+| `world/ages.ts`, `wonders.ts` | The eight skies and floors, and the eight Wonders, built piece by piece. |
+| `world/flight.ts` | The ascension: Walter rides the bolt out. |
+| `components/Sprite.tsx` | Any of the above as a small live picture in a panel. Paints only while visible. |
+| `src/ui/music.ts` | The generative lyre: a mode and a voice per age. |
 | `src/ui/fxlayer.ts` | Effects over the interface: sparks, coins into a counter, confetti. |
 | `src/ui/feedback.ts` | One call per action: sound, haptic, sparks, floating number. |
 | `src/ui/motion.tsx` | Rolling counters, and exit animations. |
@@ -26,5 +32,8 @@ saves. Reduced Motion turns off shake, flash, coins and confetti.
 
 **Fonts** (`@fontsource`, bundled for offline launch): Bagel Fat One for titles and
 numbers, Nunito for reading. They replaced Cinzel, Spectral and JetBrains Mono.
+
+Adding a source? It needs a `Draw` in `stations.ts` and a cat in `roster.ts`. Adding a
+hat? One entry in `hats.ts` and one in `content/wardrobe.ts`.
 
 Dev: `?age=0`…`7` pins the scenery to one age.

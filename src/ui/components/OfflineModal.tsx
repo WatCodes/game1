@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort, formatTime } from '../../engine/format';
 import { adsAvailable } from '../../platform/ads';
 import { FURS } from '../world/cat';
+import { furFor } from '../world/roster';
 import { CatPortrait } from './CatPortrait';
 import { atEvent, fx } from '../feedback';
 
@@ -18,6 +19,7 @@ import { atEvent, fx } from '../feedback';
 
 export function OfflineModal() {
   const offline = useGame((s) => s.offline);
+  const sources = useGame((s) => s.display.sources);
   const dismissOffline = useGame((s) => s.actions.dismissOffline);
   const claimOfflineDouble = useGame((s) => s.actions.claimOfflineDouble);
   const doubleRef = useRef<HTMLButtonElement>(null);
@@ -36,6 +38,8 @@ export function OfflineModal() {
 
   if (!offline) return null;
 
+  // Whoever was actually on shift.
+  const crew = sources.flatMap((s, i) => (s.owned > 0 ? [furFor(s.id, i)] : []));
   const earnedCredits = offline.creditsGained > 0;
 
   return (
@@ -65,8 +69,8 @@ export function OfflineModal() {
 
         {/* --- one on watch, one asleep on the ledger --- */}
         <div className="mt-1 flex items-end justify-center gap-3">
-          <CatPortrait fur={FURS[1]} width={96} height={96} scale={1.15} />
-          <CatPortrait fur={FURS[0]} pose="loaf" width={96} height={70} scale={1.15} />
+          <CatPortrait fur={crew[0] ?? FURS[1]} width={96} height={96} scale={1.15} />
+          <CatPortrait fur={crew[1] ?? FURS[0]} pose="loaf" width={96} height={70} scale={1.15} />
         </div>
 
         {/* --- the tally --- */}

@@ -6,12 +6,12 @@ import { BoltIcon, CoinIcon } from './icons';
 import { AdBoostRow } from './AdBoostRow';
 import { PatronCard } from './PatronCard';
 import { atEvent, fx } from '../feedback';
+import { FURS, type Fur } from '../world/cat';
+import { Keeper } from './Keeper';
 
-/**
- * The Agora (design 5a). Item rows are white cards on parchment with a tinted
- * icon tile, a name + duration chip, a one-line description, and a gold-outline
- * price button — deliberately shop-shelf rather than spreadsheet.
- */
+const MERCHANT: Fur = { ...FURS[3], hat: 'coins' };
+
+/** The Agora: a shelf of boosts, minded by a cat under a pile of coins. */
 function Item({
   icon,
   title,
@@ -85,7 +85,8 @@ export function ShopPanel() {
   const dayIdx = shop.canClaimDaily ? shop.streak % 7 : (shop.streak - 1 + 7) % 7;
 
   return (
-    <div className="flex flex-col gap-2.5 px-3 py-3.5">
+    <div className="cascade flex flex-col gap-2.5 px-3 pb-3.5 pt-2">
+      <Keeper fur={MERCHANT}>{shop.canClaimDaily ? 'Your tribute’s here. I only sat on it a little.' : 'Everything’s a shortcut. Nothing’s required. That’s the whole pitch.'}</Keeper>
       {/* Daily tribute track (design 5b) */}
       <div className="card p-3.5">
         <div className="flex items-baseline justify-between">

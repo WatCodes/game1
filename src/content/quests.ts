@@ -13,7 +13,7 @@ import { ownsAnyGift } from '../engine/pantheon';
  * Ad quests are `skippable` and always will be — the description promises no
  * progress behind an ad, and the chain is progress.
  */
-export type QuestTarget = 'sources' | 'lab' | 'wonder' | 'market' | 'agora' | 'ascend';
+export type QuestTarget = 'courtyard' | 'sources' | 'lab' | 'wonder' | 'market' | 'agora' | 'ascend';
 
 export interface Quest {
   id: Id;
@@ -32,6 +32,7 @@ export const QUESTS: Quest[] = [
   { id: 'q-five', text: 'Own 5 generators', target: 'sources', reward: 3, done: (s) => owned(s) >= 5 },
   { id: 'q-research', text: 'Buy your first research in the Lab', target: 'lab', reward: 4, done: (s) => Object.values(s.research).some((n) => n.purchased) },
   { id: 'q-fifteen', text: 'Own 15 generators', target: 'sources', reward: 5, done: (s) => owned(s) >= 15 },
+  { id: 'q-spark', text: 'Catch a spark mouse in the courtyard', target: 'courtyard', reward: 5, done: (s) => s.stats.sparks >= 1 || s.stats.ascensions > 0 },
   { id: 'q-board', text: 'Open the Dispatch Board', target: 'sources', reward: 5, done: (s) => isUnlocked(s, 'board') },
   { id: 'q-route', text: 'Send power to your Wonder', target: 'wonder', reward: 6, done: (s) => s.megaproject.committed > 0 || s.stats.ascensions > 0 },
   { id: 'q-store', text: 'Store power in the Market battery', target: 'market', reward: 6, done: (s) => s.reserve.stored > 0 || s.desk.log.length > 0 },

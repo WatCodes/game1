@@ -73,3 +73,23 @@ export const LockIcon = icon(
     <path d="M6.500 14h19v13.500h-19z" fill="#8296c8" {...S} />
   </>,
 );
+
+/** The Colony: a cat's face, front on. */
+export const CatIcon = icon(
+  <>
+    <path d="M5 4.500 11 8.500c3-1 7-1 10 0l6-4c1.500 4 2 8 1.500 12C28 23 23 27 16 27S4 23 3.500 16.500C3 12.500 3.500 8.500 5 4.500z" fill="#fff6e6" {...S} />
+    <ellipse cx="11" cy="16.500" rx="1.900" ry="2.700" fill="#0c1530" />
+    <ellipse cx="21" cy="16.500" rx="1.900" ry="2.700" fill="#0c1530" />
+    <path d="M14.500 20h3L16 21.800z" fill="#ef7d8b" stroke="#ef7d8b" strokeWidth="1" strokeLinejoin="round" />
+  </>,
+);
+
+export function MedalIcon({ size = 32, color, ribbon }: { size?: number; color: string; ribbon: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className="shrink-0" aria-hidden>
+      <path d="M8 2h6l3 9-5 3zM24 2h-6l-3 9 5 3z" fill={ribbon} {...S} />
+      <circle cx="16" cy="20" r="9.500" fill={color} {...S} />
+      <path d="m18 13.500-6 7.500h3.500l-1.500 5.500 6-7.500h-3.500z" fill="#0c1530" />
+    </svg>
+  );
+}

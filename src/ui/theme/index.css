@@ -289,6 +289,9 @@ input[type='range']::-moz-range-thumb { width: 23px; height: 23px; background: v
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(-14px) scale(0.8); }
 }
+/* The courtyard's caption changing its mind. */
+.line-in { animation: line-in 700ms ease-out; }
+@keyframes line-in { from { opacity: 0; transform: translateY(5px); } }
 .row-pop { animation: row-pop 340ms var(--spring); }
 @keyframes row-pop {
   0% { transform: scale(1); }

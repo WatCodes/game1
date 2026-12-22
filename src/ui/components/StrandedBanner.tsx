@@ -29,20 +29,12 @@ export function StrandedBanner({ onOpen }: { onOpen: () => void }) {
 
   return (
     <button
-      className="pointer-events-auto btn btn-terra mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center gap-2.5 px-3 pt-1.5 text-left"
+      className="pointer-events-auto btn btn-terra mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center gap-2 px-3 pt-1 text-left"
       onClick={onOpen}
     >
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[14px]">
-          Grid full · {strandedPct}% wasted
-        </span>
-        <span className="mt-0.5 block text-[12px] leading-snug">
-          Your lines can’t carry any more. Upgrade Transmission.
-        </span>
-      </span>
-      <span className="shrink-0 font-display text-[14px]">
-        Fix ›
-      </span>
+      <span className="font-display text-[13px]">Grid full</span>
+      <span className="min-w-0 flex-1 truncate text-[13px]">{strandedPct}% of your power is wasted</span>
+      <span className="shrink-0 font-display text-[13px]">Upgrade ›</span>
     </button>
   );
 }

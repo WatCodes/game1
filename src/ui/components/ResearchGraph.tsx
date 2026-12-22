@@ -1,8 +1,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
-import { formatShort } from '../../engine/format';
+import { formatShort, formatTime } from '../../engine/format';
 import { DEFAULT_CONFIG as BASE_CONFIG, reconcile, settle, step, type SimEdge, type SimNode } from '../graph/simulation';
 import { atEvent, fx } from '../feedback';
+import { FURS, type Fur } from '../world/cat';
+import { hash } from '../world/ink';
+import { Keeper } from './Keeper';
+
+const SCHOLAR: Fur = { ...FURS[4], white: '#e9e2ff', hat: 'mortar' };
+
+/** The night the graph hangs in: stars, and an astrolabe slowly turning. */
+function LabSky() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 42%, #2b3f86, #17234c 72%)' }} aria-hidden>
+      <svg className="spin-slow absolute left-1/2 top-[44%] -ml-[330px] -mt-[330px]" style={{ animationDuration: '160s' }} width="660" height="660" viewBox="-330 -330 660 660" fill="none" stroke="#4a66b8" strokeWidth="2" opacity="0.45">
+        {[110, 190, 270, 322].map((r) => (
+          <circle key={r} r={r} />
+        ))}
+        <ellipse rx="270" ry="150" transform="rotate(24)" />
+        <ellipse rx="190" ry="80" transform="rotate(-38)" />
+        {Array.from({ length: 48 }, (_, i) => (
+          <path key={i} d={`M0-${i % 4 ? 312 : 298}V-322`} transform={`rotate(${i * 7.5})`} />
+        ))}
+      </svg>
+      {Array.from({ length: 34 }, (_, i) => (
+        <span
+          key={i}
+          className="twinkle absolute rounded-full bg-white"
+          style={{ left: `${hash(i) * 100}%`, top: `${hash(i + 50) * 100}%`, width: 1.5 + hash(i + 9) * 2.5, height: 1.5 + hash(i + 9) * 2.5, animationDelay: `${-hash(i + 5) * 3}s` }}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** The simulation's own tuning, opened out for badges with names on them. */
 const DEFAULT_CONFIG = { ...BASE_CONFIG, repulsion: 5200, springLength: 112, centerPull: 0.0042, jitter: 0.03 };
@@ -63,6 +93,7 @@ interface PointerState {
 export function ResearchGraph() {
   const research = useGame((s) => s.display.research);
   const rp = useGame((s) => s.display.rp);
+  const rpRate = useGame((s) => s.display.rpRate);
   const buyResearchNode = useGame((s) => s.actions.buyResearchNode);
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -351,6 +382,18 @@ export function ResearchGraph() {
   const affordableCount = research.filter((r) => r.available && r.affordable).length;
   const projectCriticalCount = research.filter((r) => r.projectCritical).length;
 
+  // The one question the Lab gets asked: what can I have, and if nothing, when?
+  const soonest = research.filter((r) => r.available && !r.purchased).sort((a, b) => a.cost - b.cost)[0];
+  const wait = soonest && rpRate > 0 ? (soonest.cost - rp) / rpRate : 0;
+  // Rounded up to coarse steps, so the bubble isn't a ticking clock.
+  const coarse = wait > 90 ? Math.ceil(wait / 60) * 60 : Math.ceil(wait / 10) * 10;
+  const advice =
+    affordableCount > 0
+      ? `${affordableCount === 1 ? 'One is' : `${affordableCount} are`} ready. Tap the yellow ${affordableCount === 1 ? 'one' : 'ones'}.`
+      : soonest
+        ? `${soonest.name} next. About ${formatTime(coarse)}.`
+        : 'That’s everything this age can teach us.';
+
   const resetView = () => {
     viewportRef.current = { ...home };
     applyViewport();
@@ -366,7 +409,7 @@ export function ResearchGraph() {
         </span>
         <span className="text-ink-dim">·</span>
         <span className="font-mono text-ink-dim">
-          {research.filter((r) => r.purchased).length}/{research.length} researched
+          {research.filter((r) => r.purchased).length}/{research.length} done
         </span>
         {projectCriticalCount > 0 && (
           <>
@@ -381,25 +424,30 @@ export function ResearchGraph() {
           aria-pressed={affordableOnly}
           title="Dim nodes you can't afford right now"
         >
-          Can afford ({affordableCount})
+          Ready ({affordableCount})
         </button>
         <button
-          className="btn px-2.5 pt-1 text-[13px]"
+          className="btn flex h-[30px] w-[34px] items-center justify-center"
           onClick={resetView}
           title="Recenter and reset zoom"
+          aria-label="Center the graph"
         >
-          Center
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+            <path d="M9 1.500v3M9 13.500v3M1.500 9h3M13.500 9h3" />
+            <circle cx="9" cy="9" r="3.200" />
+          </svg>
         </button>
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        <LabSky />
         <svg
           ref={svgRef}
           // viewBox centers (0, 0) in the middle. The browser scales to fit
           // the container; zoom becomes a scale on the world <g> below.
           viewBox="-400 -400 800 800"
           preserveAspectRatio="xMidYMid meet"
-          className="block h-full w-full touch-none select-none"
+          className="relative block h-full w-full touch-none select-none"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -503,6 +551,12 @@ export function ResearchGraph() {
             })}
           </g>
         </svg>
+
+        {!selected && (
+          <div className="pointer-events-none absolute bottom-0 left-1 right-10">
+            <Keeper fur={SCHOLAR}>{advice}</Keeper>
+          </div>
+        )}
 
         {/* Detail card */}
         {selected && (

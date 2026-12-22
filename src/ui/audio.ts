@@ -1,4 +1,5 @@
 import { storageRead, storageWrite } from '../platform/storage';
+import { musicBus, playStep, stepSeconds } from './music';
 
 // Synthesized control-room audio — no asset files. A low grid hum tracks
 // power output; short blips punctuate toasts. Browsers require a user
@@ -12,6 +13,39 @@ let enabled = storageRead('kardashev:ui:audio') !== '0';
 
 export function audioEnabled(): boolean {
   return enabled;
+}
+
+/** What the speaker button cycles through. */
+export type SoundMode = 'all' | 'effects' | 'off';
+let musicOn = storageRead('kardashev:ui:music') !== '0';
+export const soundMode = (): SoundMode => (!enabled ? 'off' : musicOn ? 'all' : 'effects');
+export function setSoundMode(mode: SoundMode): void {
+  if (mode !== 'off') {
+    musicOn = mode === 'all';
+    storageWrite('kardashev:ui:music', musicOn ? '1' : '0');
+  }
+  if ((mode !== 'off') !== enabled) setAudioEnabled(mode !== 'off');
+  bus?.gain.setTargetAtTime(musicOn ? MUSIC_LEVEL : 0, ctx?.currentTime ?? 0, 0.25);
+}
+
+// The music (music.ts) is scheduled a little ahead of the clock: timers on a
+// phone are late all the time, and a late note is much worse than a late timer.
+const MUSIC_LEVEL = 0.15;
+let bus: GainNode | null = null;
+let musicTier = 0;
+let musicStep = 0;
+let nextNote = 0;
+export function setMusicAge(tier: number): void {
+  musicTier = tier;
+}
+function musicTick(): void {
+  if (!ctx || !bus || !enabled || !musicOn || ctx.state !== 'running') return;
+  // Fell behind (backgrounded, or just switched on): pick up from now, don't catch up.
+  if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.15;
+  while (nextNote < ctx.currentTime + 0.9) {
+    playStep(ctx, bus, musicTier, musicStep++, nextNote);
+    nextNote += stepSeconds(musicTier);
+  }
 }
 
 export function setAudioEnabled(on: boolean): void {
@@ -40,6 +74,8 @@ export function prime(): void {
     humGain.gain.value = 0;
     humOsc.connect(filter).connect(humGain).connect(master);
     humOsc.start();
+    bus = musicBus(ctx, master, musicOn ? MUSIC_LEVEL : 0);
+    window.setInterval(musicTick, 300);
   }
   if (ctx.state === 'suspended') void ctx.resume();
 }
@@ -100,7 +136,12 @@ export type Sfx =
   | 'profit'
   | 'boop'
   | 'claim'
-  | 'tap';
+  | 'tap'
+  | 'squeak'
+  | 'caught'
+  | 'pour'
+  | 'levelup'
+  | 'gather';
 
 let noise: AudioBuffer | null = null;
 function noiseBuffer(c: AudioContext): AudioBuffer {
@@ -226,6 +267,25 @@ export function sfx(kind: Sfx, step = 0): void {
       vib.stop(t + 0.22);
       break;
     }
+    case 'gather': // a storm drawing breath: about as long as the wait for the strike
+      hiss(c, out, t, 1.15, 0.05, 200, 2600, 0.7);
+      note(c, out, 55, t, 1.15, 0.07, 'sine', 165);
+      break;
+    case 'squeak':
+      note(c, out, 1900, t, 0.06, 0.02, 'sine', 2700);
+      note(c, out, 2100, t + 0.09, 0.07, 0.018, 'sine', 2900);
+      break;
+    case 'caught':
+      hiss(c, out, t, 0.18, 0.05, 5000, 1500);
+      [0, 5, 9].forEach((s, i) => note(c, out, semis(784, s), t + 0.03 + i * 0.05, 0.2, 0.04));
+      break;
+    case 'pour':
+      for (let i = 0; i < 7; i++) hiss(c, out, t + i * 0.035, 0.05, 0.045, 1800 + ((i * 577) % 900), 900, 4);
+      break;
+    case 'levelup':
+      [0, 7, 12, 16].forEach((s, i) => note(c, out, semis(587.33, s), t + i * 0.055, 0.35, 0.038));
+      hiss(c, out, t + 0.1, 0.5, 0.02, 4000, 9000, 0.6);
+      break;
     case 'claim':
       [0, 7, 12].forEach((s, i) => note(c, out, semis(523.25, s), t + i * 0.06, 0.25, 0.04, 'triangle'));
       break;

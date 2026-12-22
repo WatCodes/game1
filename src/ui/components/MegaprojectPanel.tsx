@@ -48,7 +48,7 @@ export function MegaprojectPanel() {
 
   return (
     <div className="cascade flex flex-col gap-3.5 p-3.5">
-      <WonderView progress={mega.progress} tier={tier} label={`${mega.name}, ${pct}% built`} />
+      <WonderView progress={mega.progress} tier={tier} building={mega.routePct > 0 && !mega.complete} label={`${mega.name}, ${pct}% built`} />
 
       {/* --- name + intent --- */}
       <div>

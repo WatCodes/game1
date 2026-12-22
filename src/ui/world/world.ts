@@ -1,7 +1,11 @@
-import { AGE_TOTAL, ageFor, GROUND_MARGIN, paintGround, paintWonder, type Age } from './ages';
-import { catFront, catRun, FURS, WALTER_FUR, type Face, type Fur } from './cat';
+import { AGE_TOTAL, ageFor, GROUND_MARGIN, paintGround, type Age } from './ages';
+import { catFront, catLoaf, catRun, FURS, WALTER_FUR, type Face, type Fur } from './cat';
+import type { HatId } from './hats';
 import { clamp, ell, hash, ink, INK, lerp, lightningPath, poly, rand, Spring, strokePts, TAU, type C2D } from './ink';
-import { paintAltar, stationArt } from './stations';
+import { paintAir, paintBowl, paintCatTree, paintLamp, paintSpark, paintStorm } from './props';
+import { furFor } from './roster';
+import { paintAltar, paintPlot, paintStationBase, paintStationTop, stationArt, stationLevel, stationRise } from './stations';
+import { paintBuilders, paintWonder } from './wonders';
 
 /**
  * The living courtyard: a small retained scene drawn to one canvas at the
@@ -18,13 +22,23 @@ const PULL = 0.3;
 
 export interface WorldInput {
   tier: number;
-  stations: { id: string; label: string; owned: number }[];
+  /** `slot` is the source's place in its age, so a station never moves. */
+  stations: { id: string; owned: number; slot: number }[];
+  /** Sources with nothing built yet. `ready` when one can be bought right now. */
+  plots: { slot: number; ready: boolean }[];
+  /** Power is flowing into the Wonder. */
+  building: boolean;
+  /** A peak-demand window is open: the altar pays triple. */
+  peak: boolean;
   charge: number;
   ready: boolean;
   progress: number;
   /** 0..1-ish: how hard the grid is working. Sets the pace of everything. */
   pace: number;
 }
+
+/** What a tap landed on. */
+export type Hit = { kind: 'cat' } | { kind: 'spark'; gold: boolean } | { kind: 'bowl' } | { kind: 'plot' } | { kind: 'floor' };
 
 interface Particle {
   kind: 'spark' | 'dust' | 'heart' | 'ring' | 'confetti' | 'word';
@@ -88,12 +102,15 @@ class Mood {
 
 interface Station {
   id: string;
-  label: string;
+  slot: number;
   owned: number;
+  level: number;
+  fur: Fur;
   x: number;
   y: number;
   drop: number; // 1 → 0 as it falls into place
   dropV: number;
+  delay: number; // seconds before it starts to fall
   pop: Spring;
   rate: number;
   mood: Mood;
@@ -106,6 +123,8 @@ interface Stroller {
   tx: number;
   ty: number;
   wait: number;
+  /** What it does when it gets there, or is doing now. */
+  act: 'sit' | 'groom' | 'nap' | 'eat' | 'chase';
   dir: 1 | -1;
   phase: number;
   lane: number;
@@ -113,7 +132,18 @@ interface Stroller {
   mood: Mood;
 }
 
-const STATION_FURS = [FURS[0], FURS[2], FURS[1], FURS[3]];
+/** Runs across the courtyard until it is caught or gets away. */
+interface Runner {
+  x: number;
+  y: number;
+  path: [number, number][];
+  dir: 1 | -1;
+  phase: number;
+  gold: boolean;
+}
+
+/** Lamps along the terrace: x, and how far down the floor. */
+const LAMPS: [number, number][] = [[14, 0.46], [DESIGN_W - 14, 0.46], [14, 1.02], [DESIGN_W - 14, 1.02]];
 const HEARTS = ['#ff6f91', '#ff9ab0', '#ffce2e'];
 const CONFETTI = ['#ffce2e', '#f0703c', '#5fd6ff', '#62d98b', '#ff6fae', '#ffffff'];
 
@@ -134,12 +164,23 @@ export class World {
   private tier = -1;
   private backdrop: HTMLCanvasElement | null = null;
   private floor: HTMLCanvasElement | null = null;
-  private input: WorldInput = { tier: 0, stations: [], charge: 0, ready: false, progress: 0, pace: 0.3 };
+  private input: WorldInput = { tier: 0, stations: [], plots: [], building: false, peak: false, charge: 0, ready: false, progress: 0, pace: 0.3 };
   private stations: Station[] = [];
   private strollers: Stroller[] = [];
   private parts: Particle[] = [];
   private walter = new Mood();
   private walterPos = { x: 0, y: 0 };
+  private walterFur: Fur = WALTER_FUR;
+  private bowlPos = { x: 0, y: 0 };
+  private food = 0;
+  private treeMood = new Mood();
+  private runner: Runner | null = null;
+  /** Seconds since touching down in this age. The camera starts up in the sky. */
+  private landed = 9;
+  private altarDrop = 0;
+  private altarDropV = 0;
+  private storm = 0;
+  private covered = false;
   private altarPop = new Spring(0, 300, 9);
   private cam = new Spring(0, 110, 21);
   private shake = 0;
@@ -170,7 +211,7 @@ export class World {
       const dt = Math.min((now - this.last) / 1000, 0.05);
       this.last = now;
       this.step(dt);
-      this.draw();
+      if (!this.covered) this.draw();
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -178,6 +219,15 @@ export class World {
 
   stop() {
     cancelAnimationFrame(this.raf);
+  }
+
+  /** A full-height sheet hides the courtyard: keep time, but don't paint it. */
+  setCovered(on: boolean) {
+    this.covered = on;
+  }
+
+  wear(hat: HatId | undefined) {
+    this.walterFur = hat ? { ...WALTER_FUR, hat } : WALTER_FUR;
   }
 
   /** `hud`: where the header ends, in CSS px. The view is composed below it. */
@@ -189,17 +239,27 @@ export class World {
     this.canvas.width = Math.round(cssW * this.dpr);
     this.canvas.height = Math.round(cssH * this.dpr);
     const top = hud / this.scale;
+    this.skyTop = top;
     this.hz = clamp(top + 134, this.h * 0.38, this.h * 0.47);
     this.ay = this.hz + this.floorH * 0.37;
     // Lifted, the tip of the bolt sits just under the header.
     this.lift = Math.max(0, this.hz + (this.ay - 134 - this.hz) * (1 - PULL) - top - 8);
-    this.walterPos = { x: 166, y: this.hz + this.floorH * 0.9 };
-    for (const [i, s] of this.stations.entries()) Object.assign(s, this.spot(i));
+    this.walterPos = { x: 178, y: this.hz + this.floorH * 0.9 };
+    this.bowlPos = { x: 58, y: this.hz + this.floorH * 0.9 };
+    for (const s of this.stations) Object.assign(s, this.spot(s.slot));
     this.backdrop = null;
   }
 
+  /** Where the visible sky starts, just under the header. */
+  private skyTop = 200;
+
   private get floorH() {
     return this.h - DOCK - this.hz;
+  }
+
+  /** Short screens get slightly smaller buildings, so the rows don't collide. */
+  private get snug() {
+    return clamp(this.floorH / 400, 0.8, 1);
   }
 
   /** Where station `i` stands: two behind the altar, two in front. */
@@ -207,7 +267,7 @@ export class World {
     const back = i < 2;
     return {
       x: i % 2 ? DESIGN_W - (back ? 74 : 70) : back ? 74 : 70,
-      y: this.hz + this.floorH * (back ? 0.3 : 0.65),
+      y: this.hz + this.floorH * (back ? 0.26 : 0.65),
     };
   }
 
@@ -224,42 +284,49 @@ export class World {
       this.age = ageFor(next.tier);
       this.backdrop = null;
       this.stations = [];
-      this.seeded = !arriving ? false : this.seeded;
+      this.runner = null;
+      if (!arriving) this.land();
     }
     const built = next.stations;
-    built.forEach((b, i) => {
+    let fresh = 0;
+    for (const b of built) {
       const cur = this.stations.find((s) => s.id === b.id);
       if (cur) {
-        if (b.owned > cur.owned) this.bought(cur);
+        if (b.owned > cur.owned) this.bought(cur, b.owned);
         cur.owned = b.owned;
-        return;
+        cur.level = stationLevel(b.owned);
+        continue;
       }
       this.stations.push({
         ...b,
-        ...this.spot(i),
-        drop: this.seeded && !this.calm ? 1 : 0, // what you already own is simply there
+        ...this.spot(b.slot),
+        level: stationLevel(b.owned),
+        fur: furFor(b.id, b.slot),
+        drop: this.calm ? 0 : 1,
         dropV: 0,
+        // What you already own arrives with the courtyard, one after another.
+        delay: this.seeded && this.landed > 2 ? 0 : 0.75 + fresh++ * 0.13,
         pop: new Spring(0, 300, 10),
         rate: 1,
         mood: new Mood(),
         phase: rand(0, 9),
       });
-    });
+    }
     this.stations = this.stations.filter((s) => built.some((b) => b.id === s.id));
-    this.stations.forEach((s, i) => Object.assign(s, this.spot(i)));
 
     // A bigger colony has more cats about. Log, so the first few come quickly.
     const total = built.reduce((n, b) => n + b.owned, 0);
     const want = total < 3 ? 0 : Math.min(this.floorH < 350 ? 2 : 4, 1 + Math.floor(Math.log2(total / 3) / 1.6));
     while (this.strollers.length < want) {
       const n = this.strollers.length;
-      const x = this.seeded ? (n % 2 ? DESIGN_W + 40 : -40) : rand(120, 270);
       this.strollers.push({
-        x,
-        y: this.hz + this.floorH * rand(0.6, 0.94),
+        // In from off screen, each by a way that doesn't cross the others.
+        x: n % 2 ? [120, 240][(n - 1) / 2] : DESIGN_W + 40 + n * 20,
+        y: n % 2 ? this.h + 40 : this.hz + this.floorH * 0.93,
         lane: n,
         ...this.wander(n),
-        wait: rand(0, 2),
+        act: 'sit',
+        wait: 0,
         dir: 1,
         phase: rand(0, 6),
         fur: FURS[(n + 4) % FURS.length],
@@ -270,13 +337,49 @@ export class World {
     this.seeded = true;
   }
 
+  /** Come down out of the sky into this age, and drop everything into place. */
+  land() {
+    if (this.calm) return;
+    this.landed = 0;
+    this.altarDrop = 1;
+    this.altarDropV = 0;
+    this.stations.forEach((s, i) => Object.assign(s, { drop: 1, dropV: 0, delay: 0.95 + i * 0.13 }));
+  }
+
+  /** Let a spark mouse loose. It crosses the courtyard once. */
+  releaseSpark(gold: boolean) {
+    if (this.runner) return;
+    const left = Math.random() < 0.5;
+    const at = (k: number) => this.hz + this.floorH * k;
+    const xs = [70, 150, 235, 315].map((x) => x + rand(-24, 24));
+    const path = xs.map((x, i): [number, number] => [x, at(i % 2 ? rand(0.7, 0.8) : rand(0.46, 0.56))]);
+    if (!left) path.reverse();
+    path.push([left ? DESIGN_W + 60 : -60, at(0.72)]);
+    this.runner = { x: left ? -40 : DESIGN_W + 40, y: at(0.6), path, dir: left ? 1 : -1, phase: 0, gold };
+  }
+  get sparkLoose() {
+    return !!this.runner;
+  }
+
+  /** Every loose cat downs tools and goes to the bowl. */
+  private feed() {
+    this.food = 1;
+    this.sparks(this.bowlPos.x, this.bowlPos.y - 16, 7, 0.5, '#c98a4c');
+    const seats = [[40, 4], [24, -16], [-22, -14], [46, 18]];
+    this.strollers.forEach((c, i) => {
+      const [dx, dy] = seats[i % seats.length];
+      Object.assign(c, { tx: this.bowlPos.x + dx, ty: this.bowlPos.y + dy, wait: 0, act: 'eat' });
+      c.mood.hop.kick(130);
+    });
+  }
+
   /** Each stroller keeps to its own patch, so they never pile up. */
   private wander(lane: number) {
     const [x0, x1, y0, y1] = [
-      [236, 292, 0.86, 0.97],
-      [150, 186, 0.56, 0.63],
-      [310, 348, 0.86, 0.97],
-      [214, 252, 0.6, 0.68],
+      [240, 280, 0.88, 0.95],
+      [150, 180, 0.58, 0.64],
+      [322, 352, 0.9, 0.96],
+      [222, 256, 0.62, 0.7],
     ][lane % 4];
     return { tx: rand(x0, x1), ty: this.hz + this.floorH * rand(y0, y1) };
   }
@@ -310,13 +413,29 @@ export class World {
     }
   }
 
-  private bought(s: Station) {
+  private bought(s: Station, owned: number) {
+    if (stationLevel(owned) > s.level) this.stepUp(s, owned);
     s.pop.kick(6.5);
     s.rate = Math.min(4.5, s.rate + 1.4);
     s.mood.happy = Math.max(s.mood.happy, 0.7);
     s.mood.hop.kick(80);
     this.sparks(s.x, s.y - 34, 8, 0.8);
     this.emit({ kind: 'ring', x: s.x, y: s.y, size: 44, max: 0.45, color: '#ffce2e' });
+  }
+
+  /** A station crosses one of its steps and visibly becomes something bigger. */
+  private stepUp(s: Station, owned: number) {
+    s.pop.kick(9);
+    s.mood.boop();
+    s.rate = 4.5;
+    this.dust(s.x, s.y, 14);
+    this.sparks(s.x, s.y - 40, 26, 1.25);
+    for (const [d, size] of [[0, 70], [0.12, 110]]) {
+      window.setTimeout(() => this.emit({ kind: 'ring', x: s.x, y: s.y, size, max: 0.6, color: '#ffce2e' }), d * 1000);
+    }
+    this.confetti(s.x, s.y - 60, 24, 40);
+    this.emit({ kind: 'word', x: clamp(s.x, 60, DESIGN_W - 60), y: s.y - 100, vy: -20, size: 24, max: 1.6, color: '#ffce2e', text: owned >= 25 ? '×2 power!' : 'Level up!' });
+    if (!this.calm) this.shake = 5;
   }
 
   /** The altar fires. */
@@ -354,12 +473,16 @@ export class World {
     for (const m of [this.walter, ...this.stations.map((s) => s.mood), ...this.strollers.map((s) => s.mood)]) {
       window.setTimeout(() => m.boop(), rand(0, 260));
     }
-    const n = big ? 70 : 26;
+    this.confetti(this.ax, this.hz - 50, big ? 70 : 26, 70);
+  }
+
+  private confetti(x: number, y: number, n: number, spread: number) {
+    if (this.calm) return;
     for (let i = 0; i < n; i++) {
       this.emit({
         kind: 'confetti',
-        x: this.ax + rand(-70, 70),
-        y: this.hz - rand(10, 90),
+        x: x + rand(-spread, spread),
+        y: y + rand(-30, 30),
         vx: rand(-150, 150),
         vy: rand(-240, -40),
         g: 260,
@@ -382,29 +505,70 @@ export class World {
     this.love(this.walter, this.walterPos.x, this.walterPos.y, 'Walter');
   }
 
-  /** A tap at CSS pixels. True if it landed on a cat. */
-  tap(cssX: number, cssY: number): boolean {
+  /** A tap at CSS pixels, and what it hit. */
+  tap(cssX: number, cssY: number): Hit {
     const { x, y } = this.toWorld(cssX / this.scale, cssY / this.scale);
     this.gaze = { x, y, left: 1.6 };
+    // Fast and small, so it gets the most generous target and first refusal.
+    const run = this.runner;
+    if (run && Math.hypot(x - run.x, y - (run.y - 10)) < 46) {
+      this.runner = null;
+      this.sparks(run.x, run.y - 10, run.gold ? 40 : 22, 1.2, run.gold ? '#ffce2e' : '#8fe9ff');
+      this.emit({ kind: 'ring', x: run.x, y: run.y, size: 80, max: 0.5, color: run.gold ? '#ffce2e' : '#8fe9ff' });
+      this.emit({ kind: 'word', x: clamp(run.x, 60, DESIGN_W - 60), y: run.y - 34, vy: -24, size: 20, max: 1.2, color: '#fff', text: run.gold ? 'Golden!' : 'Caught it!' });
+      for (const c of this.strollers) {
+        if (c.act === 'chase') Object.assign(c, { act: 'sit', wait: 1.5 });
+        c.mood.boop();
+      }
+      return { kind: 'spark', gold: run.gold };
+    }
     const words = ['prrp', 'mrow', 'mlem', 'purr', 'hey'];
     const word = words[Math.floor(Math.random() * words.length)];
     for (const c of [...this.strollers].sort((a, b) => b.y - a.y)) {
       if (Math.abs(x - c.x) < 28 && y < c.y + 8 && y > c.y - 66) {
         this.love(c.mood, c.x, c.y, word);
-        c.wait = 1.6;
-        return true;
+        if (c.act !== 'eat') Object.assign(c, { act: 'sit', wait: 1.6 });
+        return { kind: 'cat' };
       }
+    }
+    if (Math.abs(x - this.bowlPos.x) < 32 && Math.abs(y - this.bowlPos.y + 8) < 24) {
+      this.feed();
+      return { kind: 'bowl' };
     }
     for (const s of [...this.stations].reverse()) {
       if (Math.abs(x - s.x) < 44 && y < s.y + 12 && y > s.y - 84) {
         this.love(s.mood, s.x, s.y, word);
         s.pop.kick(3);
         s.rate = Math.min(4, s.rate + 0.7);
-        return true;
+        return { kind: 'cat' };
       }
     }
-    if (y > this.hz) this.dust(x, y, 5);
-    return false;
+    for (const pl of this.input.plots) {
+      const at = this.spot(pl.slot);
+      if (Math.abs(x - at.x) < 46 && y < at.y + 18 && y > at.y - 40) return { kind: 'plot' };
+    }
+    if (this.hasTree) {
+      const at = this.spot(3);
+      if (Math.abs(x - at.x) < 40 && y < at.y + 10 && y > at.y - 104) {
+        this.treeMood.startle(0.9); // woken up, briefly
+        return { kind: 'cat' };
+      }
+    }
+    if (y > this.hz) {
+      this.dust(x, y, 5);
+      // Whoever is nearest comes to see what that was.
+      const near = this.strollers.filter((c) => c.act !== 'eat' && c.act !== 'chase').sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      if (near && y > this.hz + this.floorH * 0.5) {
+        Object.assign(near, { tx: clamp(x, 30, DESIGN_W - 30), ty: y + 4, wait: 0, act: 'sit' });
+        near.mood.hop.kick(90);
+      }
+    }
+    return { kind: 'floor' };
+  }
+
+  /** Ages with three sources have a spot to spare. The cats found a use for it. */
+  private get hasTree() {
+    return !this.input.stations.some((s) => s.slot === 3) && !this.input.plots.some((p) => p.slot === 3);
   }
 
   // ---- camera --------------------------------------------------------------
@@ -430,6 +594,19 @@ export class World {
     this.flash = Math.max(0, this.flash - dt * 4.2);
     this.dark = Math.max(0, this.dark - dt * 1.7);
     this.gaze.left -= dt;
+    this.landed += dt;
+    this.treeMood.step(dt);
+    this.storm += ((this.input.peak ? 1 : 0) - this.storm) * Math.min(1, dt * 2.2);
+    if (this.altarDrop > 0 && this.landed > 0.75) {
+      this.altarDropV += dt * 7;
+      this.altarDrop -= this.altarDropV * dt;
+      if (this.altarDrop <= 0) {
+        this.altarDrop = 0;
+        this.altarPop.kick(9);
+        this.dust(this.ax, this.ay, 18);
+        this.shake = 9;
+      }
+    }
     // Charge and progress arrive 12×/s; ease them so they move every frame.
     this.charge += (this.input.charge - this.charge) * Math.min(1, dt * 9);
     if (this.input.ready) this.charge = Math.max(this.charge, 1);
@@ -440,7 +617,9 @@ export class World {
       s.pop.step(dt);
       s.rate += (1 - s.rate) * Math.min(1, dt * 0.9);
       s.phase += dt * slow * s.rate * lerp(0.7, 1.5, this.input.pace);
-      if (s.drop > 0 || s.dropV < 0) {
+      if (s.delay > 0) {
+        s.delay -= dt;
+      } else if (s.drop > 0) {
         s.dropV += dt * 7;
         s.drop -= s.dropV * dt;
         if (s.drop <= 0) {
@@ -456,26 +635,7 @@ export class World {
         }
       }
     }
-    for (const c of this.strollers) {
-      c.mood.step(dt);
-      if (c.wait > 0) {
-        c.wait -= dt;
-        if (c.wait <= 0) Object.assign(c, this.wander(c.lane));
-        continue;
-      }
-      const dx = c.tx - c.x;
-      const dy = c.ty - c.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 3) {
-        c.wait = rand(2, 6);
-        continue;
-      }
-      const v = (c.mood.shock > 0.1 ? 120 : 34) * slow;
-      c.x += (dx / d) * v * dt;
-      c.y += (dy / d) * v * dt;
-      if (Math.abs(dx) > 1) c.dir = dx > 0 ? 1 : -1;
-      c.phase += dt * (v / 6.4);
-    }
+    this.roam(dt, slow);
 
     if (this.boltLife > 0) {
       this.boltLife -= dt;
@@ -501,6 +661,73 @@ export class World {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
+  }
+
+  private roam(dt: number, slow: number) {
+    const run = this.runner;
+    if (run) {
+      const [tx, ty] = run.path[0];
+      const dx = tx - run.x;
+      const dy = ty - run.y;
+      const d = Math.hypot(dx, dy);
+      const v = (run.gold ? 118 : 92) * (this.calm ? 0.6 : 1);
+      if (d < 5) run.path.shift();
+      else {
+        run.x += (dx / d) * v * dt;
+        run.y += (dy / d) * v * dt;
+        if (Math.abs(dx) > 2) run.dir = dx > 0 ? 1 : -1;
+      }
+      run.phase += dt * 13;
+      if (Math.random() < dt * 16) this.sparks(run.x - run.dir * 14, run.y - 6, 1, 0.35, run.gold ? '#ffce2e' : '#8fe9ff');
+      if (!run.path.length) this.runner = null; // it got away
+    }
+    let eating = 0;
+    for (const [i, c] of this.strollers.entries()) {
+      c.mood.step(dt);
+      if (this.runner && c.act !== 'eat') {
+        c.act = 'chase';
+        c.wait = 0;
+        c.tx = this.runner.x - this.runner.dir * (46 + i * 26);
+        c.ty = this.runner.y + (i % 2 ? 10 : -8);
+      } else if (c.act === 'chase' && !this.runner) {
+        Object.assign(c, this.wander(c.lane), { act: 'sit' });
+      }
+      if (c.wait > 0) {
+        c.wait -= dt;
+        if (c.act === 'eat') {
+          eating++;
+          if (this.food <= 0) {
+            c.wait = 0;
+            c.mood.boop();
+            this.emit({ kind: 'heart', x: c.x, y: c.y - 58, vy: -50, size: 7, max: 1, color: HEARTS[0] });
+          }
+        }
+        if (c.wait <= 0) Object.assign(c, this.wander(c.lane), { act: 'sit' });
+        continue;
+      }
+      const dx = c.tx - c.x;
+      const dy = c.ty - c.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 3) {
+        if (c.act === 'eat') {
+          c.dir = c.x > this.bowlPos.x ? -1 : 1;
+          c.wait = 30;
+        } else if (c.act !== 'chase') {
+          const pick = Math.random();
+          c.act = pick < 0.45 ? 'sit' : pick < 0.75 ? 'groom' : 'nap';
+          c.wait = c.act === 'nap' ? rand(6, 12) : rand(2.5, 6);
+        }
+        continue;
+      }
+      const hurry = c.act === 'chase' ? 112 : c.act === 'eat' ? 105 : c.mood.shock > 0.1 ? 120 : 34;
+      const v = hurry * slow;
+      const go = Math.min(d, v * dt);
+      c.x += (dx / d) * go;
+      c.y += (dy / d) * go;
+      if (Math.abs(dx) > 1) c.dir = dx > 0 ? 1 : -1;
+      c.phase += dt * (v / 6.4);
+    }
+    this.food = Math.max(0, this.food - eating * dt * 0.09);
   }
 
   private forgeBolts() {
@@ -573,22 +800,27 @@ export class World {
     const sh = this.shake;
     const jx = sh ? rand(-sh, sh) * 0.5 : 0;
     const jy = sh ? rand(-sh, sh) * 0.5 : 0;
-    const lift = this.lift * this.cam.v;
+    // Arriving, the camera starts up in the sky and comes down: the ground rises into view.
+    const e = clamp(this.landed / 1.25);
+    const fall = (1 - (1 - Math.pow(1 - e, 3))) * this.h * 0.62;
+    const lift = this.lift * this.cam.v - fall;
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    ctx.fillStyle = age.ground[1];
+    ctx.fillStyle = fall > 1 ? age.sky[0] : age.ground[1];
     ctx.fillRect(0, 0, this.w, this.h);
 
     // Sky and landmarks: lifted, never zoomed.
     ctx.save();
-    ctx.translate(jx * 0.4, jy * 0.4 - lift);
+    // The sky falls slower than the ground, which is what makes it read as height.
+    ctx.translate(jx * 0.4, jy * 0.4 - lift - fall * 0.3);
     ctx.fillStyle = age.sky[0];
-    ctx.fillRect(-20, -40, this.w + 40, 42);
+    ctx.fillRect(-20, -this.h, this.w + 40, this.h + 2);
     ctx.drawImage(this.backdrop!, 0, 0, this.w, this.hz + 60);
     age.live(ctx, this.w, this.hz, t);
     if (this.dark > 0) {
       ctx.fillStyle = `rgba(16,10,52,${this.dark * 0.62})`;
-      ctx.fillRect(-20, -40, this.w + 40, this.hz + 100);
+      ctx.fillRect(-20, -this.h, this.w + 40, this.h + this.hz + 100);
     }
+    paintStorm(ctx, this.w, this.skyTop + this.lift * this.cam.v, this.storm, t);
     ctx.restore();
 
     ctx.save();
@@ -598,7 +830,8 @@ export class World {
     ctx.translate(-this.ax, -this.hz);
     this.onCamera(`translate(${this.ax * this.scale}px, ${(this.hz - lift) * this.scale}px) scale(${z * this.scale}) translate(${-this.ax}px, ${-this.hz}px)`);
 
-    paintWonder(ctx, age, this.ax, this.hz + 6, this.progress, t);
+    const site = paintWonder(ctx, age, this.tier, this.ax, this.hz + 6, this.progress, t);
+    if (site && this.input.building) paintBuilders(ctx, site, t);
     ctx.drawImage(this.floor!, -GROUND_MARGIN, this.hz - 30, this.floor!.width / k, this.floor!.height / k);
     this.cables();
 
@@ -606,10 +839,16 @@ export class World {
     const queue: { y: number; paint: () => void }[] = [
       { y: this.ay, paint: () => this.paintAltarAt() },
       { y: this.walterPos.y, paint: () => this.paintWalter() },
-      ...this.stations.map((s, i) => ({ y: s.y, paint: () => this.paintStation(s, i) })),
+      { y: this.bowlPos.y, paint: () => this.at(this.bowlPos.x, this.bowlPos.y, 1, () => paintBowl(ctx, age, this.food)) },
+      ...LAMPS.map(([x, f], i) => ({ y: this.hz + this.floorH * f, paint: () => this.at(x, this.hz + this.floorH * f, 0.86 + f * 0.2, () => paintLamp(ctx, age, t, i)) })),
+      ...this.input.plots.map((pl) => ({ y: this.spot(pl.slot).y - 20, paint: () => this.at(this.spot(pl.slot).x, this.spot(pl.slot).y, 1, () => paintPlot(ctx, pl.ready, t)) })),
+      ...(this.hasTree ? [{ y: this.spot(3).y, paint: () => this.paintTree() }] : []),
+      ...(this.runner ? [{ y: this.runner.y, paint: () => this.paintRunner() }] : []),
+      ...this.stations.map((s) => ({ y: s.y, paint: () => this.paintStation(s) })),
       ...this.strollers.map((c) => ({ y: c.y, paint: () => this.paintStroller(c) })),
     ];
     queue.sort((a, b) => a.y - b.y).forEach((q) => q.paint());
+    for (const s of this.stations) this.paintTag(s);
 
     if (this.boltLife > 0) {
       const a = clamp(this.boltLife * 5);
@@ -619,6 +858,7 @@ export class World {
       ctx.globalAlpha = 1;
     }
     this.particles();
+    paintAir(ctx, this.tier, this.w, this.hz - 90, this.h - 40, t);
     ctx.restore();
 
     if (this.flash > 0) {
@@ -657,11 +897,34 @@ export class World {
     }
   }
 
+  private at(x: number, y: number, s: number, paint: () => void) {
+    this.ctx.save();
+    this.ctx.translate(x, y);
+    this.ctx.scale(s, s);
+    paint();
+    this.ctx.restore();
+  }
+
+  private paintTree() {
+    const at = this.spot(3);
+    this.catShadow(at.x, at.y, 34);
+    this.at(at.x, at.y, 0.94 * this.snug, () => paintCatTree(this.ctx, this.age, this.t, this.treeMood.face(0, 0), this.tier));
+  }
+
+  private paintRunner() {
+    const r = this.runner!;
+    this.catShadow(r.x, r.y, 15);
+    this.at(r.x, r.y, 1.15, () => {
+      this.ctx.scale(r.dir, 1);
+      paintSpark(this.ctx, r.phase, r.gold, this.t);
+    });
+  }
+
   private paintAltarAt() {
     const { ctx } = this;
-    this.catShadow(this.ax, this.ay + 3, 42);
+    this.catShadow(this.ax, this.ay + 3, 42 * (1 - this.altarDrop * 0.6));
     ctx.save();
-    ctx.translate(this.ax, this.ay);
+    ctx.translate(this.ax, this.ay - this.altarDrop * this.altarDrop * 380);
     const q = clamp(this.altarPop.v, -0.25, 0.3);
     ctx.scale(1 + q * 0.3, 1 - q * 0.3);
     paintAltar(ctx, this.age, this.t, clamp(this.charge), this.input.ready, q);
@@ -672,29 +935,42 @@ export class World {
     const { x, y } = this.walterPos;
     const [lx, ly] = this.look(x, y);
     this.catShadow(x, y, 30 - this.walter.hop.v * 0.15);
-    this.posed(x, y, 1.22, this.walter, () => catFront(this.ctx, WALTER_FUR, { t: this.t, face: this.walter.face(lx, ly), side: -1 }));
+    this.posed(x, y, 1.22, this.walter, () => catFront(this.ctx, this.walterFur, { t: this.t, face: this.walter.face(lx, ly), side: -1 }));
   }
 
-  private paintStation(s: Station, i: number) {
+  private paintStation(s: Station) {
     const { ctx } = this;
-    const depth = i < 2 ? 0.92 : 1.05;
+    const i = s.slot;
+    const depth = (i < 2 ? 0.92 : 1.05) * this.snug;
     const fall = s.drop * s.drop * 320;
-    this.catShadow(s.x, s.y, 42 * (1 - s.drop * 0.6));
+    this.catShadow(s.x, s.y + (s.level >= 2 ? 6 : 0), (s.level >= 2 ? 50 : 42) * (1 - s.drop * 0.6));
     const [lx, ly] = this.look(s.x, s.y);
+    const face = s.mood.face(lx, ly);
     const q = clamp(s.pop.v, -0.25, 0.3);
     ctx.save();
-    ctx.translate(s.x, s.y - fall - Math.max(0, s.mood.hop.v) * 0.35);
-    ctx.scale(depth * (1 + q), depth * (1 - q));
-    stationArt(this.tier, i)(ctx, this.age, STATION_FURS[(i + this.tier) % STATION_FURS.length], s.mood.face(lx, ly), s.phase, 1);
+    ctx.translate(s.x, s.y - fall);
+    ctx.scale(depth, depth);
+    paintStationBase(ctx, this.age, s.level, this.t + i);
+    ctx.save();
+    ctx.translate(0, -stationRise(s.level) - Math.max(0, s.mood.hop.v) * 0.35);
+    ctx.scale(1 + q, 1 - q);
+    stationArt(this.tier, i)(ctx, this.age, s.fur, face, s.phase, 1);
     ctx.restore();
+    paintStationTop(ctx, s.level, i, face, s.phase);
+    ctx.restore();
+  }
+
+  /** The count, on a little painted tag. Drawn after everything, so it's never hidden. */
+  private paintTag(s: Station) {
     if (s.drop > 0) return;
-    // The count, on a little painted tag.
+    const { ctx } = this;
+    const q = clamp(s.pop.v, -0.25, 0.3);
     const text = `×${s.owned}`;
     ctx.font = '13px "Bagel Fat One", sans-serif';
     ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     ctx.save();
-    ctx.translate(s.x, s.y + 15);
+    ctx.translate(s.x, s.y + (s.level >= 2 ? 25 : 17));
     ctx.scale(1 + q * 0.8, 1 + q * 0.8);
     poly(ctx, [-w / 2, -8, w / 2, -8, w / 2 + 4, 1, w / 2, 10, -w / 2, 10, -w / 2 - 4, 1]);
     ink(ctx, '#fff6e2', 2.6);
@@ -710,11 +986,19 @@ export class World {
     const [lx, ly] = this.look(c.x, c.y);
     const s = lerp(0.68, 0.86, clamp((c.y - this.hz) / this.floorH));
     this.posed(c.x, c.y, s, c.mood, () => {
-      if (c.wait > 0) catFront(ctx, c.fur, { t: this.t + c.phase, face: c.mood.face(lx, ly), side: c.dir });
-      else {
+      if (c.wait <= 0) {
         ctx.scale(c.dir, 1);
         catRun(ctx, c.fur, c.phase, c.mood.face(0.4, 0));
+        return;
       }
+      const t = this.t + c.phase;
+      const face = c.mood.face(lx, ly);
+      if (c.act === 'nap' && c.mood.shock < 0.1 && !face.happy) catLoaf(ctx, c.fur, t, face);
+      else if (c.act === 'groom') {
+        const lick = Math.max(0, Math.sin(t * 6)) * 5;
+        catFront(ctx, c.fur, { t, face: { ...face, blink: 1, lookX: 0 }, side: c.dir, paws: [0, 30 + lick] });
+      } else if (c.act === 'eat') catFront(ctx, c.fur, { t, face: { ...face, blink: 0.9 }, side: c.dir === 1 ? -1 : 1, dip: 0.75 + Math.sin(t * 11) * 0.25 });
+      else catFront(ctx, c.fur, { t, face, side: c.dir });
     });
   }
 

@@ -44,6 +44,15 @@ export const CONFIG = {
   PEAK_DURATION_SECONDS: 25,
   PEAK_GAP_MIN_SECONDS: 180, // window cadence (rolled randomly in this range)
   PEAK_GAP_MAX_SECONDS: 360,
+  // Spark mice (docs/GAME_DESIGN.md §3.18): a loose spark crosses the courtyard
+  // and pays a little if you catch it. Sized well under the altar (30s of output
+  // per 90s), so it rewards looking at the screen without making it a chore.
+  // Missing one costs nothing.
+  SPARK_SECONDS: 12, // a catch pays this many seconds of output, sold
+  SPARK_GOLD_MULT: 5,
+  SPARK_GOLD_CHANCE: 0.1,
+  SPARK_GAP_MIN_SECONDS: 55,
+  SPARK_GAP_MAX_SECONDS: 120,
   UPKEEP_FACTOR: 0.05, // baseUpkeep = baseOutput × this; unit k drags baseUpkeep×(k−1)
   // Grid Surge: ×SURGE_MULT power, lit by profitable Market releases.
   SURGE_MULT: 1.5, // power multiplier while the surge is lit

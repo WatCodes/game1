@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
 import { transmissionFor } from '../../content/transmissions';
 import { fx, type At } from '../feedback';
+import { CONFIG } from '../../content/config';
+import type { HatId } from '../world/hats';
 import { DESIGN_W, devAgeOverride, World } from '../world/world';
 
 /**
@@ -15,16 +17,38 @@ import { DESIGN_W, devAgeOverride, World } from '../world/world';
  * generation mechanic, it fires **dispatch**, which already means "channel a
  * burst of power and sell it".
  */
-export function Courtyard({ lifted }: { lifted: boolean }) {
+export function Courtyard({ lifted, covered, idle, onBuild }: {
+  /** The half-height sheet is up: lift the scene above it. */
+  lifted: boolean;
+  /** A full sheet hides the scene entirely. */
+  covered: boolean;
+  /** Nothing is open over the courtyard, so a spark mouse may turn up. */
+  idle: boolean;
+  onBuild: () => void;
+}) {
   const sources = useGame((s) => s.display.sources);
   const dispatch = useGame((s) => s.display.dispatch);
   const doDispatch = useGame((s) => s.actions.doDispatch);
   const tier = useGame((s) => s.display.tier);
   const pps = useGame((s) => s.display.pps);
   const progress = useGame((s) => s.display.mega.progress);
+  const building = useGame((s) => s.display.mega.routePct > 0 && s.display.pps > 0 && !s.display.mega.complete);
+  const credits = useGame((s) => s.display.credits);
+  const hat = useGame((s) => s.display.hat);
+  const away = useGame((s) => !!s.cinematic);
+  const wantsSpark = useGame((s) => s.display.quest?.id === 'q-spark');
+  const actions = useGame((s) => s.actions);
   const stagesDone = useGame((s) => s.display.mega.stages.filter((st) => st.complete).length);
   const researched = useGame((s) => s.display.research.filter((r) => r.purchased).length);
   const lifetimePower = useGame((s) => s.display.lifetimePower);
+
+  // The grid chatter takes turns, slowly enough to read each one.
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTurn((n) => n + 1), 16_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const line = transmissionFor(lifetimePower, turn);
 
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -70,13 +94,72 @@ export function Courtyard({ lifted }: { lifted: boolean }) {
   useEffect(() => {
     world.current?.sync({
       tier: devAgeOverride() ?? tier,
-      stations: sources.filter((s) => s.unlocked && s.owned > 0).map((s) => ({ id: s.id, label: s.name, owned: s.owned })),
+      stations: sources.flatMap((s, slot) => (s.owned > 0 && slot < 4 ? [{ id: s.id, owned: s.owned, slot }] : [])),
+      plots: sources.flatMap((s, slot) => (s.owned > 0 || slot > 3 ? [] : [{ slot, ready: s.unlocked && credits >= s.cost1 }])),
+      building,
+      peak: dispatch.peakActive,
       charge: dispatch.hasGeneration ? dispatch.charge : 0,
       ready: dispatch.canFire,
       progress,
       pace: Math.min(1, Math.log10(1 + pps) / 12),
     });
-  }, [tier, sources, dispatch, progress, pps]);
+  }, [tier, sources, dispatch, progress, pps, building, credits]);
+
+  useEffect(() => world.current?.wear((hat ?? undefined) as HatId | undefined), [hat]);
+  // A sheet takes a moment to cover the scene; keep painting until it has.
+  useEffect(() => {
+    const t = window.setTimeout(() => world.current?.setCovered(covered), covered ? 450 : 0);
+    return () => window.clearTimeout(t);
+  }, [covered]);
+  // Touch down in the new age once the title card lifts.
+  const wasAway = useRef(away);
+  useEffect(() => {
+    if (wasAway.current && !away) world.current?.land();
+    wasAway.current = away;
+  }, [away]);
+
+  // Spark mice: only when the player is looking at the courtyard with something
+  // built. Session timing, not game state — see GAME_DESIGN §3.18.
+  const sparksOn = idle && dispatch.hasGeneration;
+  useEffect(() => {
+    if (!sparksOn) return;
+    let t = 0;
+    const next = (first: boolean) => {
+      const wait = wantsSpark && first ? 2.5 : CONFIG.SPARK_GAP_MIN_SECONDS + Math.random() * (CONFIG.SPARK_GAP_MAX_SECONDS - CONFIG.SPARK_GAP_MIN_SECONDS);
+      t = window.setTimeout(() => {
+        world.current?.releaseSpark(Math.random() < CONFIG.SPARK_GOLD_CHANCE);
+        fx.squeak();
+        // Still waiting on the first catch? Try again soon.
+        if (wantsSpark) t = window.setTimeout(() => next(true), 9000);
+        else next(false);
+      }, wait * 1000);
+    };
+    next(true);
+    return () => window.clearTimeout(t);
+  }, [sparksOn, wantsSpark]);
+
+  const onTap = (x: number, y: number, at: At) => {
+    const hit = world.current?.tap(x, y);
+    if (!hit) return;
+    if (hit.kind === 'spark') {
+      const got = actions.catchSparkMouse(hit.gold);
+      fx.caught(hit.gold, at, got ? `+${formatShort(Math.round(got.creditsGained))} CR` : undefined);
+    } else if (hit.kind === 'cat') {
+      actions.petCat();
+      fx.boop();
+    } else if (hit.kind === 'bowl') {
+      actions.fillBowl();
+      fx.pour();
+    } else if (hit.kind === 'plot') {
+      fx.tap();
+      onBuild();
+    }
+  };
+  const boopWalter = () => {
+    world.current?.boopWalter();
+    actions.petCat();
+    fx.boop();
+  };
 
   useEffect(() => world.current?.setLifted(lifted), [lifted]);
 
@@ -130,7 +213,7 @@ export function Courtyard({ lifted }: { lifted: boolean }) {
         className="absolute inset-0 h-full w-full"
         onPointerDown={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          if (world.current?.tap(e.clientX - r.left, e.clientY - r.top)) fx.boop();
+          onTap(e.clientX - r.left, e.clientY - r.top, { x: e.clientX, y: e.clientY });
         }}
         aria-hidden
       />
@@ -185,14 +268,9 @@ export function Courtyard({ lifted }: { lifted: boolean }) {
         <button
           ref={walter}
           className="pointer-events-auto absolute h-[86px] w-[68px]"
-          onPointerDown={() => {
-            world.current?.boopWalter();
-            fx.boop();
-          }}
+          onPointerDown={boopWalter}
           onClick={(e) => {
-            if (e.detail !== 0) return;
-            world.current?.boopWalter();
-            fx.boop();
+            if (e.detail === 0) boopWalter();
           }}
           aria-label="Walter the cat"
         />
@@ -200,7 +278,8 @@ export function Courtyard({ lifted }: { lifted: boolean }) {
 
       {/* Grid chatter — the only place the game talks about how big you've got. */}
       <p
-        className="pointer-events-none absolute inset-x-6 text-center text-[12px] font-extrabold leading-tight transition-opacity duration-200"
+        key={line}
+        className="line-in pointer-events-none absolute inset-x-6 text-center text-[12px] font-extrabold leading-tight transition-opacity duration-200"
         style={{
           bottom: 'calc(var(--dock-h) + env(safe-area-inset-bottom, 0px) + 12px)',
           color: '#fff',
@@ -208,7 +287,7 @@ export function Courtyard({ lifted }: { lifted: boolean }) {
           opacity: lifted ? 0 : 1,
         }}
       >
-        {transmissionFor(lifetimePower)}
+        {line}
       </p>
     </div>
   );

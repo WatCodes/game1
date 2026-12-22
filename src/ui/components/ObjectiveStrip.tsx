@@ -39,7 +39,8 @@ export function ObjectiveStrip({ onOpen }: { onOpen: (target: QuestTarget) => vo
     );
   }
 
-  if (!objective) return null;
+  // The banner under this line says the same thing, with a way in.
+  if (!objective || objective.id === 'upgrade-grid') return null;
   return (
     <div className="flex items-baseline gap-2 px-4 pb-2" role="status" aria-live="polite">
       <span className="sr-only">Next: </span>

@@ -42,18 +42,18 @@ export function DispatchBoard() {
         aria-expanded={open}
         aria-controls="dispatch-board-body"
       >
-        <span className="flex items-baseline gap-1.5 font-mono text-[13px]">
-          <span className="font-display text-[16px] text-ink">Dispatch</span>
-          <span className="text-current">sell {sell}%</span>
-          {proj > 0 && <span className="text-volt">· build {proj}%</span>}
-          {board.browned ? (
-            <span className="font-semibold text-danger">· Brownout −{board.brownoutPct}%</span>
-          ) : (
-            <span className="text-ink-dim">· {board.price.toFixed(2)} CR/W</span>
-          )}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="font-mono text-[13px] text-volt">
+        <span className="font-display text-[16px] text-ink">Dispatch</span>
+        {board.browned ? (
+          <span className="flex-1 truncate text-[13px] text-danger">Brownout −{board.brownoutPct}%</span>
+        ) : (
+          <span className="well flex h-[11px] min-w-0 flex-1 overflow-hidden !rounded-full !border-2" role="img" aria-label={`Selling ${sell}%, building ${proj}%`}>
+            <span className="bg-current-dim" style={{ width: `${sell}%` }} />
+            <span className="bg-volt" style={{ width: `${proj}%` }} />
+            <span className="bg-ok" style={{ width: `${grid}%` }} />
+          </span>
+        )}
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="whitespace-nowrap font-mono text-[13px] text-volt">
             +{formatShort(Math.round(board.creditsPerSec))} CR/s
           </span>
           <span className="text-[12px] text-ink-dim">{open ? '▾' : '▸'}</span>

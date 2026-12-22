@@ -1,3 +1,4 @@
+import { paintHat, type HatId } from './hats';
 import { clamp, ell, ink, INK, poly, TAU, type C2D } from './ink';
 
 /**
@@ -13,6 +14,11 @@ export interface Fur {
   /** Muzzle, chest and paws. */
   white?: string;
   eye: string;
+  /** Siamese points: a dark mask, ears, paws and tail. */
+  points?: string;
+  /** Calico patches, over one eye and one flank. */
+  patch?: [string, string];
+  hat?: HatId;
 }
 
 export const WALTER_FUR: Fur = { coat: '#35304a', shade: '#241f36', white: '#fff8ea', eye: '#b6ec4e' };
@@ -36,9 +42,13 @@ export interface Face {
   happy: boolean;
 }
 
+/** Coats too dark for ink-coloured features to show on. */
+const DARK = new Set(['#35304a', '#5a5470', '#3a3350', '#4b4560', '#7e4a2a']);
+const isDark = (f: Fur) => DARK.has(f.coat);
+
 export const CALM: Face = { blink: 0, lookX: 0, lookY: 0, shock: 0, happy: false };
 
-function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
+function head(ctx: C2D, f: Fur, face: Face, t: number, tilt = 0, twitch = 0) {
   ctx.save();
   ctx.rotate(tilt);
   // ears
@@ -47,7 +57,7 @@ function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
     ctx.translate(s * 14, -11);
     ctx.rotate(s * (0.16 + face.shock * 0.55) + (s > 0 ? twitch : 0));
     poly(ctx, [-9, 4, s * 3, -17, 9, 4]);
-    ink(ctx, f.coat, 3);
+    ink(ctx, f.points ?? (f.patch && s > 0 ? f.patch[1] : f.coat), 3);
     poly(ctx, [-4, 1, s * 2, -9, 4, 1]);
     ctx.fillStyle = '#f39aa2';
     ctx.fill();
@@ -72,6 +82,19 @@ function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
     ctx.lineTo(-12, 20);
     ctx.lineTo(-16, 12);
     ctx.bezierCurveTo(-16, 3, -3, 0, 0, -9);
+    ctx.fill();
+  }
+  if (f.points) {
+    ell(ctx, 0, 6, 15, 13);
+    ctx.fillStyle = f.points;
+    ctx.fill();
+  }
+  if (f.patch) {
+    ell(ctx, -15, -7, 14, 13);
+    ctx.fillStyle = f.patch[0];
+    ctx.fill();
+    ell(ctx, 17, -12, 12, 9);
+    ctx.fillStyle = f.patch[1];
     ctx.fill();
   }
   if (f.stripe) {
@@ -100,7 +123,7 @@ function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
       ctx.beginPath();
       if (face.happy) ctx.arc(x, 2, 4.6, Math.PI * 1.1, Math.PI * 1.9);
       else ctx.arc(x, -2, 4.6, Math.PI * 0.15, Math.PI * 0.85);
-      ctx.strokeStyle = f.coat === WALTER_FUR.coat ? '#fff8ea' : INK;
+      ctx.strokeStyle = isDark(f) ? '#fff8ea' : INK;
       ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       ctx.stroke();
@@ -121,7 +144,7 @@ function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
   poly(ctx, [-2.8, 5.6, 2.8, 5.6, 0, 8.6]);
   ctx.fillStyle = '#ef7d8b';
   ctx.fill();
-  const line = f.white || f.coat !== WALTER_FUR.coat ? INK : '#fff';
+  const line = (f.points || (isDark(f) && !f.white)) ? '#fff' : INK;
   ctx.strokeStyle = line;
   ctx.lineWidth = 1.7;
   ctx.lineCap = 'round';
@@ -146,6 +169,7 @@ function head(ctx: C2D, f: Fur, face: Face, tilt = 0, twitch = 0) {
     ctx.lineTo(s * 30, 12);
   }
   ctx.stroke();
+  if (f.hat) paintHat(ctx, f.hat, t);
   ctx.restore();
 }
 
@@ -162,14 +186,14 @@ function tail(ctx: C2D, f: Fur, x: number, y: number, sway: number, shock: numbe
   ctx.lineWidth = w + 5.5;
   ctx.stroke();
   path();
-  ctx.strokeStyle = f.coat;
+  ctx.strokeStyle = f.points ?? f.patch?.[0] ?? f.coat;
   ctx.lineWidth = w;
   ctx.stroke();
 }
 
 function paw(ctx: C2D, x: number, y: number, f: Fur) {
   ell(ctx, x, y, 6.6, 5);
-  ink(ctx, f.white ?? f.coat, 2.6);
+  ink(ctx, f.points ?? f.white ?? f.coat, 2.6);
 }
 
 export interface PoseOpts {
@@ -179,6 +203,8 @@ export interface PoseOpts {
   side?: 1 | -1;
   /** front: 0 = sat, otherwise forepaw height offsets [left, right]. */
   paws?: [number, number];
+  /** 0..1: nose down into a bowl. */
+  dip?: number;
 }
 
 export function catFront(ctx: C2D, f: Fur, o: PoseOpts) {
@@ -200,6 +226,24 @@ export function catFront(ctx: C2D, f: Fur, o: PoseOpts) {
   ctx.globalAlpha = 0.55;
   ctx.fill();
   ctx.globalAlpha = 1;
+  if (f.patch) {
+    ell(ctx, side * -15, -22, 11, 12);
+    ctx.fillStyle = f.patch[1];
+    ctx.fill();
+  }
+  if (f.stripe) {
+    ctx.strokeStyle = f.stripe;
+    ctx.lineWidth = 2.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const y of [-25, -18, -11]) {
+      for (const s of [-1, 1]) {
+        ctx.moveTo(s * 24, y + 1);
+        ctx.lineTo(s * 13, y + 3);
+      }
+    }
+    ctx.stroke();
+  }
   if (f.white) {
     ell(ctx, 0, -17, 9.5, 17);
     ctx.fillStyle = f.white;
@@ -225,9 +269,10 @@ export function catFront(ctx: C2D, f: Fur, o: PoseOpts) {
   paw(ctx, -9 * (l || r ? 1.1 : 1), -3 - l, f);
   paw(ctx, 9 * (l || r ? 1.1 : 1), -3 - r, f);
   ctx.save();
-  ctx.translate(0, -47 - breathe * 1.4);
+  const dip = o.dip ?? 0;
+  ctx.translate(0, -47 - breathe * 1.4 + dip * 24);
   const tw = Math.sin(o.t * 0.9 + side) > 0.96 ? Math.sin(o.t * 40) * 0.2 : 0;
-  head(ctx, f, face, Math.sin(o.t * 0.8 + side) * 0.05, tw);
+  head(ctx, f, face, o.t, Math.sin(o.t * 0.8 + side) * 0.05, tw);
   ctx.restore();
 }
 
@@ -246,7 +291,7 @@ export function catRun(ctx: C2D, f: Fur, phase: number, face: Face = CALM) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 11;
     ctx.stroke();
-    ctx.strokeStyle = back ? f.shade : (f.white ?? f.coat);
+    ctx.strokeStyle = back ? f.shade : (f.points ?? f.white ?? f.coat);
     ctx.lineWidth = 5.8;
     ctx.stroke();
     ctx.restore();
@@ -265,7 +310,7 @@ export function catRun(ctx: C2D, f: Fur, phase: number, face: Face = CALM) {
   ctx.save();
   ctx.translate(21, -34 + bob * 1.4);
   ctx.scale(0.82, 0.82);
-  head(ctx, f, face, 0.05);
+  head(ctx, f, face, phase * 0.15, 0.05);
   ctx.restore();
 }
 
@@ -303,6 +348,6 @@ export function catLoaf(ctx: C2D, f: Fur, t: number, face: Face = CALM) {
   ctx.save();
   ctx.translate(-15, -17 - b * 0.4);
   ctx.scale(0.9, 0.9);
-  head(ctx, f, { ...face, blink: clamp(1 - face.shock) }, -0.12);
+  head(ctx, f, { ...face, blink: clamp(1 - face.shock) }, t, -0.12);
   ctx.restore();
 }

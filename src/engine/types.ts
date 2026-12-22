@@ -194,5 +194,16 @@ export interface GameState {
   quests: Id[]; // quest ids completed, in order
   achievements: Id[]; // earned records — permanent, +bonus each
   lastSaved: number; // epoch ms
-  stats: { lifetimePower: Num; ascensions: number; startedAt: number };
+  stats: {
+    lifetimePower: Num;
+    ascensions: number;
+    startedAt: number;
+    // Counts of small pleasures. They feed Records and nothing else.
+    strikes: number; // altar fired
+    sparks: number; // spark mice caught
+    boops: number; // cats petted
+    meals: number; // bowls filled
+  };
+  /** What Walter is wearing (content/wardrobe.ts), or null. Purely cosmetic. */
+  hat: Id | null;
 }

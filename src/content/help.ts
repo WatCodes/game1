@@ -84,6 +84,16 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    id: 'courtyard',
+    title: 'The courtyard',
+    body: [
+      'Everything you build stands here, and it grows at 10, 25, 50, 100 and 200 owned. A dashed plot is a source you haven’t started; tap it to build.',
+      'Now and then a spark mouse gets loose. Tap it for a burst of Credits. A gold one pays five times as much. Miss it and nothing is lost.',
+      'Fill the bowl, pet the cats, or tap the floor and see who comes. Records keep count, and some of them earn Walter a hat. The cat button at the top is his wardrobe.',
+      'When clouds roll in, demand is peaking: the altar pays triple until they pass.',
+    ],
+  },
+  {
     id: 'agora',
     title: 'The Agora',
     body: [

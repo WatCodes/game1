@@ -3,8 +3,9 @@ import { useGame, type SourceView } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
 import { atEvent, fx } from '../feedback';
 import { CoinIcon, LockIcon } from './icons';
+import { StationSprite } from './StationSprite';
 
-export const SourceRow = memo(function SourceRow({ src, credits }: { src: SourceView; credits: number }) {
+export const SourceRow = memo(function SourceRow({ src, slot, tier, credits }: { src: SourceView; slot: number; tier: number; credits: number }) {
   const buySource = useGame((s) => s.actions.buySource);
   const toggleAutomation = useGame((s) => s.actions.toggleAutomation);
 
@@ -37,37 +38,42 @@ export const SourceRow = memo(function SourceRow({ src, credits }: { src: Source
 
   return (
     <div ref={card} className="card px-3 pb-3 pt-2.5">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-display text-[18px] leading-tight">{src.name}</span>
-        {src.automated && (
-          <button
-            className={`btn px-2 text-[11px] ${src.autoPaused ? '' : 'btn-green'}`}
-            aria-pressed={!src.autoPaused}
-            aria-label={`Auto-buy for ${src.name}: ${src.autoPaused ? 'paused' : 'active'}`}
-            onClick={() => toggleAutomation(src.id)}
-          >
-            {src.autoPaused ? 'Auto off' : 'Auto on'}
-          </button>
-        )}
-        <span key={src.owned} className="count-pop font-display text-[20px] leading-none">
-          ×{src.owned}
-        </span>
-      </div>
-      <div className="mt-0.5 flex items-baseline justify-between text-[12.5px] font-extrabold">
-        <span>
-          <span className="text-volt">+{formatPower(src.output)}/s</span>
-          {src.upkeep > 0 && <span className="ml-1.5 text-ink-dim">−{formatPower(src.upkeep)} upkeep</span>}
-        </span>
-        {src.milestoneMult > 1 && <span className="text-ok">×{formatShort(src.milestoneMult)} bonus</span>}
-      </div>
-      <div className="mt-1.5 flex items-center gap-2">
-        <div className="bar bar-slim flex-1" aria-hidden>
-          <span style={{ width: `${frac * 100}%` }} />
+      <div className="flex gap-2.5">
+        <StationSprite id={src.id} slot={slot} tier={tier} owned={src.owned} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-display text-[18px] leading-tight">{src.name}</span>
+            {src.automated && (
+              <button
+                className={`btn px-2 text-[11px] ${src.autoPaused ? '' : 'btn-green'}`}
+                aria-pressed={!src.autoPaused}
+                aria-label={`Auto-buy for ${src.name}: ${src.autoPaused ? 'paused' : 'active'}`}
+                onClick={() => toggleAutomation(src.id)}
+              >
+                {src.autoPaused ? 'Auto off' : 'Auto on'}
+              </button>
+            )}
+            <span key={src.owned} className="count-pop font-display text-[20px] leading-none">
+              ×{src.owned}
+            </span>
+          </div>
+          <div className="mt-0.5 flex items-baseline justify-between text-[12.5px] font-extrabold">
+            <span>
+              <span className="text-volt">+{formatPower(src.output)}/s</span>
+              {src.upkeep > 0 && <span className="ml-1.5 text-ink-dim">−{formatPower(src.upkeep)} upkeep</span>}
+            </span>
+            {src.milestoneMult > 1 && <span className="text-ok">×{formatShort(src.milestoneMult)} bonus</span>}
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="bar bar-slim flex-1" aria-hidden>
+              <span style={{ width: `${frac * 100}%` }} />
         </div>
-        <span className="shrink-0 text-[11.5px] font-extrabold text-ink-dim">
-          {src.toNextMilestone} to <span className="text-volt">×2</span>
-        </span>
-      </div>
+            <span className="shrink-0 text-[11.5px] font-extrabold text-ink-dim">
+              {src.toNextMilestone} to <span className="text-volt">×2</span>
+            </span>
+          </div>
+        </div>
+          </div>
       {warn && <p className="mt-1.5 text-[12px] leading-snug text-danger">The next one costs more to run than it makes. Push to the ×2, or research efficiency.</p>}
       <div className="mt-2.5 grid grid-cols-4 gap-1.5">
         <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} main onBuy={() => buySource(src.id, 1)} />

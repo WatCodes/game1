@@ -95,6 +95,17 @@ export const fx = {
     play('stage');
     success();
   },
+  /** The moment before the last strike of an age. */
+  gather() {
+    play('gather');
+    impact('medium');
+  },
+  /** That strike. */
+  thunder() {
+    play('peak');
+    impact('heavy');
+    window.setTimeout(() => impact('heavy'), 120);
+  },
   ascend() {
     confetti();
     play('ascend');
@@ -118,6 +129,27 @@ export const fx = {
     play('boop');
     impact('soft');
   },
+  /** Something small and electric just ran in. */
+  squeak() {
+    play('squeak');
+  },
+  /** A spark mouse, caught. */
+  caught(gold: boolean, at?: At, text?: string) {
+    play(gold ? 'peak' : 'caught');
+    impact(gold ? 'heavy' : 'medium');
+    if (at) coins(at.x, at.y, gold ? 20 : 8);
+    if (text) float(text, at, 'volt', true);
+  },
+  /** Kibble into a bowl. */
+  pour() {
+    play('pour');
+    impact('soft');
+  },
+  /** A source reached its next ×2, or a station grew. */
+  levelUp() {
+    play('levelup');
+    success();
+  },
   /** A reward collected: the daily tribute, a boost, the away bonus. */
   claim(at?: At, text?: string) {
     play('claim');
@@ -131,6 +163,19 @@ export const fx = {
     impact('medium');
     if (at) burst(at.x, at.y, '#6fe39a', 14);
     if (text) float(text, at, 'ok');
+  },
+  /** A god's gift. Rarer than an upgrade, so it says so. */
+  gift(at?: At, text?: string) {
+    play('levelup');
+    success();
+    if (at) burst(at.x, at.y, '#cdadff', 26, 1.4);
+    if (text) float(text, at, 'current', true);
+  },
+  /** Walter tries something on. */
+  dress(at?: At) {
+    play('pour');
+    impact('light');
+    if (at) burst(at.x, at.y, '#ff6fae', 12);
   },
   /** A plain control (opening a panel). Sound only, and barely. */
   tap() {

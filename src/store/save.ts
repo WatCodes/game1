@@ -10,6 +10,7 @@ import { buildSources } from '../content/sources';
 import { buildMegaproject } from '../content/megaprojects';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { GIFT_BY_ID } from '../content/pantheon';
+import { HAT_IDS } from '../content/wardrobe';
 import { QUESTS } from '../content/quests';
 import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
 
@@ -63,7 +64,9 @@ export interface SaveData {
   quests?: Id[];
   achievements: Id[];
   lastSaved: number;
-  stats: { lifetimePower: Num; ascensions: number; startedAt: number };
+  // The counts and `hat` arrived after v10 shipped. Optional, so no version bump.
+  stats: { lifetimePower: Num; ascensions: number; startedAt: number; strikes?: number; sparks?: number; boops?: number; meals?: number };
+  hat?: string | null;
 }
 
 const clampIndex = (n: number): number =>
@@ -190,6 +193,7 @@ export function serialize(s: GameState): SaveData {
     achievements: [...s.achievements],
     lastSaved: s.lastSaved,
     stats: { ...s.stats },
+    hat: s.hat,
   };
 }
 
@@ -229,7 +233,12 @@ export function hydrate(save: SaveData): GameState {
     lifetimePower: save.stats.lifetimePower,
     ascensions: save.stats.ascensions,
     startedAt: save.stats.startedAt,
+    strikes: level(save.stats.strikes, Number.MAX_SAFE_INTEGER),
+    sparks: level(save.stats.sparks, Number.MAX_SAFE_INTEGER),
+    boops: level(save.stats.boops, Number.MAX_SAFE_INTEGER),
+    meals: level(save.stats.meals, Number.MAX_SAFE_INTEGER),
   };
+  s.hat = typeof save.hat === 'string' && HAT_IDS.has(save.hat) ? save.hat : null;
   if (save.tier !== 0) {
     s.sources = {};
     for (const src of buildSources(save.tier)) s.sources[src.id] = src;

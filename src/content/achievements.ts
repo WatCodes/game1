@@ -9,6 +9,8 @@ export interface AchievementDef {
   check: (s: GameState) => boolean;
 }
 
+const totalOwned = (s: GameState) => Object.values(s.sources).reduce((n, src) => n + src.owned, 0);
+const gifts = (s: GameState) => Object.values(s.pantheon).filter((n) => n > 0).length;
 const maxOwned = (s: GameState) => Math.max(0, ...Object.values(s.sources).map((src) => src.owned));
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -38,4 +40,22 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'master-electrician', name: 'Market Maker', desc: 'Close 100 trades at a profit.', check: (s) => s.desk.wins >= 100 },
   { id: 'always-on', name: 'Always On', desc: 'Hold a 7-day connection streak.', check: (s) => s.daily.streak >= 7 },
   { id: 'self-playing', name: 'Self-Playing', desc: 'Have 25 standing orders filled.', check: (s) => s.desk.ordersFilled >= 25 },
+  // The courtyard
+  { id: 'first-strike', name: 'Borrowed Lightning', desc: 'Fire the altar.', check: (s) => s.stats.strikes >= 1 },
+  { id: 'thunder-paws', name: 'Thunder Paws', desc: 'Fire the altar 100 times.', check: (s) => s.stats.strikes >= 100 },
+  { id: 'stormbringer', name: 'Stormbringer', desc: 'Fire the altar 1,000 times.', check: (s) => s.stats.strikes >= 1000 },
+  { id: 'first-boop', name: 'Boop', desc: 'Pet a cat.', check: (s) => s.stats.boops >= 1 },
+  { id: 'good-human', name: 'Good Human', desc: 'Pet the cats 100 times.', check: (s) => s.stats.boops >= 100 },
+  { id: 'mouser', name: 'Mouser', desc: 'Catch 5 spark mice.', check: (s) => s.stats.sparks >= 5 },
+  { id: 'apex-predator', name: 'Apex Predator', desc: 'Catch 100 spark mice.', check: (s) => s.stats.sparks >= 100 },
+  { id: 'dinner-bell', name: 'Dinner Bell', desc: 'Fill the bowl 10 times.', check: (s) => s.stats.meals >= 10 },
+  // The empire
+  { id: 'full-house', name: 'Full House', desc: 'Run every power source of an age at once.', check: (s) => Object.values(s.sources).every((src) => src.owned > 0) },
+  { id: 'clowder', name: 'Clowder', desc: 'Own 250 generators at once.', check: (s) => totalOwned(s) >= 250 },
+  { id: 'tycoon', name: 'Tycoon', desc: 'Hold a trillion Credits.', check: (s) => s.credits >= 1e12 },
+  { id: 'devotee', name: 'Devotee', desc: 'Receive a gift from the Pantheon.', check: (s) => gifts(s) >= 1 },
+  { id: 'friend-of-gods', name: 'Friend of the Gods', desc: 'Receive gifts from 5 different gods.', check: (s) => gifts(s) >= 5 },
+  { id: 'four-lives', name: 'Four Lives Down', desc: 'Ascend 4 times.', check: (s) => s.stats.ascensions >= 4 },
+  { id: 'aether', name: 'Type IV', desc: 'Reach the Age of Aether.', check: (s) => s.tier >= 7 },
+  { id: 'off-the-map', name: 'Off the Map', desc: 'Ascend past the last known age.', check: (s) => s.tier >= 8 },
 ];

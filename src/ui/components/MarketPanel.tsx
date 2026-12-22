@@ -4,6 +4,8 @@ import { formatPower, formatShort } from '../../engine/format';
 import type { TradeRecord } from '../../engine/types';
 import { CONFIG } from '../../content/config';
 import { atEvent, fx } from '../feedback';
+import { FURS, type Fur } from '../world/cat';
+import { Keeper } from './Keeper';
 
 /**
  * The Market (rail panel). Buy Watts off your own grid when demand is low,
@@ -16,6 +18,19 @@ import { atEvent, fx } from '../feedback';
  * keeps the Market out of Apple's "simulated gambling" category, and it's also
  * what gives the chart a job: you read it to decide, instead of betting on it.
  */
+
+const TRADER: Fur = { ...FURS[1], white: '#eef3ff', hat: 'topper' };
+
+/** What the trader makes of it. Always true, never a promise about what's next. */
+function read(index: number, holding: boolean, inProfit: boolean): string {
+  if (holding) {
+    if (inProfit) return index > 1.12 ? 'Now that’s a price. I’d let it go.' : 'You’d come out ahead. Or hold on. There’s no clock.';
+    return 'Not yet. It’d sell for less than you paid.';
+  }
+  if (index < 0.92) return 'Cheap today. Good time to fill the battery.';
+  if (index > 1.1) return 'Dear today. I’d wait for a dip before storing.';
+  return 'Quiet out there. Prices drift. So do I.';
+}
 
 const STEP = 0.05;
 const snap = (x: number) => Math.max(STEP, Math.round(x / STEP) * STEP);
@@ -227,7 +242,8 @@ export function MarketPanel() {
   const chem = m.upgrades.chemistry;
 
   return (
-    <div className="flex flex-col gap-2.5 px-3 py-3.5">
+    <div className="cascade flex flex-col gap-2.5 px-3 pb-3.5 pt-2">
+      <Keeper fur={TRADER}>{read(m.index, holding, inProfit)}</Keeper>
       <Section title="Demand" aside={<span className="font-mono text-[13px] font-bold text-volt">{m.price.toFixed(2)} CR/W</span>}>
         <p className="mt-0.5 font-body text-[13px] leading-snug text-ink-dim">
           Demand rises and falls on its own. Store power while it&rsquo;s cheap; sell it back when it isn&rsquo;t.

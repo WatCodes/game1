@@ -1,4 +1,4 @@
-import { catFront, catLoaf, catRun, type Face, type Fur } from './cat';
+import { catFront, catLoaf, catRun, FURS, type Face, type Fur } from './cat';
 import { boltPath, ell, hash, ink, INK, lightningPath, poly, rr, strokePts, TAU, type C2D } from './ink';
 import type { Age } from './ages';
 
@@ -322,6 +322,125 @@ const coil: Draw = (ctx, a, fur, face, t, r) => {
     strokePts(ctx, lightningPath(20 + s * 14, -56, 20 + s * 30, -84, 8), 3, '#fff6c0');
   }
 };
+
+/** Units owned at which a station visibly steps up. The later ones are ×2 milestones. */
+export const STATION_STEPS = [10, 25, 50, 100, 200];
+export const stationLevel = (owned: number) => STATION_STEPS.filter((n) => owned >= n).length;
+
+/** How far the platform lifts whatever stands on it. */
+export const stationRise = (level: number) => (level >= 2 ? 7 : 0);
+
+/** What a station stands on: bare floor, a rug, then a platform with flags. */
+export function paintStationBase(ctx: C2D, a: Age, level: number, t: number) {
+  if (level >= 3) { // pennants, behind everything
+    for (const s of [-1, 1]) {
+      const x = s * 43;
+      ctx.beginPath();
+      ctx.moveTo(x, 4);
+      ctx.lineTo(x, -76);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = level >= 4 ? '#ffce2e' : a.stone;
+      ctx.stroke();
+      const w = (k: number) => Math.sin(t * 3 - k * 1.5 + s) * 2.6 * k;
+      ctx.beginPath();
+      ctx.moveTo(x, -75);
+      ctx.quadraticCurveTo(x - s * 9, -76 + w(0.6), x - s * 21, -67 + w(1));
+      ctx.quadraticCurveTo(x - s * 9, -58 + w(0.6), x, -57);
+      ctx.closePath();
+      ink(ctx, a.accent, 2.6);
+    }
+  }
+  if (level >= 2) {
+    const trim = level >= 4 ? '#ffce2e' : a.stoneShade;
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 48, 14, 0, Math.PI, 0);
+    ctx.lineTo(48, 5);
+    ctx.ellipse(0, 5, 48, 14, 0, 0, Math.PI);
+    ctx.closePath();
+    ink(ctx, trim);
+    ell(ctx, 0, -4, 48, 14);
+    ink(ctx, a.stone, 2.6);
+    ell(ctx, 0, -4, 37, 10);
+    ctx.fillStyle = a.accent;
+    ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  } else if (level === 1) {
+    ell(ctx, 0, 2, 45, 13);
+    ink(ctx, a.accent, 2.6);
+    ell(ctx, 0, 2, 37, 10);
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+/** The extras a grown station earns: an apprentice, then a crown of sparks. */
+export function paintStationTop(ctx: C2D, level: number, i: number, face: Face, t: number) {
+  if (level >= 4) {
+    ctx.save();
+    ctx.translate(i % 2 ? -37 : 37, 3);
+    ctx.scale(0.46, 0.46);
+    const p = Math.max(0, Math.sin(t * 5));
+    catFront(ctx, FURS[(i * 2 + 3) % FURS.length], { t: t + 2, face, side: i % 2 ? -1 : 1, paws: [p * 12, (1 - p) * 5] });
+    ctx.restore();
+  }
+  if (level >= 5) {
+    for (let k = 0; k < 5; k++) {
+      const an = t * 1.1 + (k / 5) * TAU;
+      ctx.save();
+      ctx.translate(Math.cos(an) * 34, -88 + Math.sin(an) * 8);
+      boltPath(ctx, 0.2);
+      ink(ctx, '#ffce2e', 2);
+      ctx.restore();
+    }
+  }
+}
+
+/** A marked-out plot: something could stand here. `ready` when it can be built. */
+export function paintPlot(ctx: C2D, ready: boolean, t: number) {
+  ell(ctx, 0, 0, 42, 15);
+  ctx.fillStyle = 'rgba(255,255,255,.14)';
+  ctx.fill();
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = ready ? -t * 9 : 0;
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = `rgba(255,255,255,${ready ? 0.95 : 0.5})`;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.save();
+  ctx.translate(0, -13 + (ready ? Math.sin(t * 3) * 2.5 : 0));
+  if (ready) {
+    ell(ctx, 0, 0, 13);
+    ink(ctx, '#ffce2e');
+    ctx.fillStyle = INK;
+    rr(ctx, -6.5, -1.7, 13, 3.4, 1.5);
+    ctx.fill();
+    rr(ctx, -1.7, -6.5, 3.4, 13, 1.5);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, -4, 5, Math.PI, 0);
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#e6dcc6';
+    ctx.stroke();
+    rr(ctx, -8.5, -4, 17, 13, 3);
+    ink(ctx, '#e6dcc6', 2.8);
+    ell(ctx, 0, 2, 2.2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
 /** Station art per age, in source order (content/sources.ts). */
 const LINEUP: Draw[][] = [

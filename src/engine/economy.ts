@@ -209,7 +209,24 @@ export function fireDispatch(s: GameState, rand: () => number = Math.random): Di
   s.runPower += gained;
   s.stats.lifetimePower += gained;
   s.dispatch.charge = 0;
+  s.stats.strikes += 1;
   return { gained, creditsGained, demand, peak };
+}
+
+/**
+ * A spark mouse was caught (GAME_DESIGN §3.18). Pays like a small altar burst:
+ * power sold at today's price, counted toward the run. Null with nothing built,
+ * for the same reason the altar refuses — a burst of zero.
+ */
+export function catchSpark(s: GameState, gold: boolean): { gained: Num; creditsGained: Num } | null {
+  const gained = powerPerSec(s) * CONFIG.SPARK_SECONDS * (gold ? CONFIG.SPARK_GOLD_MULT : 1);
+  if (gained <= 0) return null;
+  const creditsGained = gained * gridPrice(s);
+  s.credits += creditsGained;
+  s.runPower += gained;
+  s.stats.lifetimePower += gained;
+  s.stats.sparks += 1;
+  return { gained, creditsGained };
 }
 
 /**

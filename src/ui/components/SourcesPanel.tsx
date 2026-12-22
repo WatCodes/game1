@@ -7,6 +7,7 @@ import { DispatchBoard } from './DispatchBoard';
 export function SourcesPanel() {
   const sources = useGame((s) => s.display.sources);
   const credits = useGame((s) => s.display.credits);
+  const tier = useGame((s) => s.display.tier);
   // Progressive disclosure: the game opens as just "buy a thing", and each
   // system slots in above the sources as it comes online.
   const unlocks = useGame((s) => s.display.unlocks);
@@ -19,7 +20,7 @@ export function SourcesPanel() {
       {sources.map((src, i) => (
         // The first row is the credits beat's anchor once the sheet is open.
         <div key={src.id} {...(i === 0 ? { 'data-tutorial': 'first-source' } : {})}>
-          <SourceRow src={src} credits={credits} />
+          <SourceRow src={src} slot={i} tier={tier} credits={credits} />
         </div>
       ))}
     </div>

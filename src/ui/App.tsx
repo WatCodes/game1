@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useGameTick } from './hooks/useGameTick';
 import { useGame } from '../store/gameStore';
-import { prime, setHum } from './audio';
+import { prime, setHum, setMusicAge } from './audio';
 import { gatherAdConsent, initAds } from '../platform/ads';
 import { authenticateGameCenter, submitScores } from '../platform/gameCenter';
 import { leaderboardScores } from '../engine/leaderboards';
@@ -32,6 +32,8 @@ import { usePresence } from './motion';
 import { SoundToggle } from './components/SoundToggle';
 import { HelpButton } from './components/HelpButton';
 import { HelpPanel } from './components/HelpPanel';
+import { ColonyPanel } from './components/ColonyPanel';
+import { CatIcon } from './components/icons';
 import { AdOfferCard } from './components/AdOfferCard';
 import { TutorialLayer } from './components/TutorialLayer';
 import { StrandedBanner } from './components/StrandedBanner';
@@ -44,10 +46,11 @@ const TITLES: Record<PanelId, string> = {
   agora: 'The Agora',
   ascend: 'Ascend',
   help: 'Field Manual',
+  colony: 'The Colony',
 };
 
-/** Everything that opens as a sheet. Help has no dock button of its own. */
-type PanelId = DockId | 'help';
+/** Everything that opens as a sheet. Help and the Colony open from the header. */
+type PanelId = DockId | 'help' | 'colony';
 
 /**
  * The home screen IS the courtyard. The HUD sits above it, the dock below, and
@@ -94,6 +97,8 @@ export default function App() {
       });
   }, [introDone]);
   useEffect(() => setHum(pps), [pps]);
+  const tier = useGame((s) => s.display.tier);
+  useEffect(() => setMusicAge(tier), [tier]);
   // Ascending should end on the new age, not on the panel you left from.
   useEffect(() => {
     if (cinematic) setPanel(null);
@@ -103,19 +108,31 @@ export default function App() {
     <div className="app-frame relative mx-auto max-w-md overflow-hidden">
       <div className="contents" {...(modalOpen ? { inert: '' } : {})}>
         {/* The world, always rendered and always animating. */}
-        <Courtyard lifted={panel === 'sources'} />
+        <Courtyard
+          lifted={panel === 'sources'}
+          covered={!!panel && panel !== 'sources'}
+          idle={introDone && !panel && !modalOpen}
+          onBuild={() => setPanel('sources')}
+        />
 
         <header data-hud className="safe-top absolute inset-x-0 top-0 z-20" style={{ background: 'var(--bg)' }}>
           <PowerMeter
             tools={
               <>
+                <button
+                  className="btn flex h-8 w-8 items-center justify-center !rounded-full"
+                  onClick={() => setPanel((p) => (p === 'colony' ? null : 'colony'))}
+                  aria-label="Meet the colony"
+                >
+                  <CatIcon size={20} />
+                </button>
                 <SoundToggle />
                 <HelpButton onOpen={() => setPanel((p) => (p === 'help' ? null : 'help'))} />
               </>
             }
           />
           <ResourceBar />
-          <ObjectiveStrip onOpen={setPanel} />
+          <ObjectiveStrip onOpen={(target) => setPanel(target === 'courtyard' ? null : target)} />
           {/* Only shows when output is actually being thrown away, and is
               itself the route to the fix — the Transmission lanes live inside
               the sources sheet. */}
@@ -127,6 +144,7 @@ export default function App() {
           <Popup key={shown} title={TITLES[shown]} onClose={close} leaving={leaving} half={shown === 'sources'}>
             {shown === 'sources' && <SourcesPanel />}
             {shown === 'help' && <HelpPanel />}
+            {shown === 'colony' && <ColonyPanel />}
             {shown === 'lab' && <ResearchGraph />}
             {shown === 'wonder' && <MegaprojectPanel />}
             {shown === 'market' && <MarketPanel />}
@@ -146,7 +164,7 @@ export default function App() {
         )}
 
         <Dock
-          active={panel === 'help' ? null : panel}
+          active={panel === 'help' || panel === 'colony' ? null : panel}
           onSelect={(id) => setPanel((cur) => (cur === id ? null : id))}
           badges={{ ascend: canAscend, agora: dailyReady }}
         />

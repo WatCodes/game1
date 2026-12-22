@@ -163,8 +163,8 @@ The **Grid Exchange** — Credits only, acceleration only, no progression gates.
 
 ### 3.10 Records (achievements, `engine/achievements.ts`)
 
-17 achievements spanning ownership counts, lifetime power, research, tiers, Market
-trades, standing orders, and streaks. (The three trading records reuse the Works'
+33 achievements spanning ownership counts, lifetime power, research, tiers, Market
+trades, standing orders, streaks, and the courtyard (§3.18). (The three trading records reuse the Works'
 ids, so nobody who earned those lost the bonus — `docs/MARKET.md`.) Each grants a permanent global ×(1+`ACHIEVEMENT_BONUS`). Earned
 list persists through ascension; shown as a grid in the Ascend tab, toast on earn.
 
@@ -384,6 +384,28 @@ random payout, the age-rating answer must change** (see `docs/APP_STORE.md`).
 
 Also guarded: if generation collapses (decommission, brownout, ascension) the battery shrinks,
 and `settleOvercapacity` refunds the spill **at cost** rather than deleting paid-for Watts.
+
+### 3.18 The courtyard's small pleasures (`engine/economy.ts`, `content/wardrobe.ts`, `ui/world/`)
+
+Reasons to look at the screen between decisions. None of it gates anything.
+
+- **Spark mice.** While the courtyard is in view, a loose spark crosses it every
+  `SPARK_GAP_MIN/MAX_SECONDS`. Catching one sells `SPARK_SECONDS` of output (`catchSpark`);
+  one in ten is gold and pays ×`SPARK_GOLD_MULT`. At perfect play that averages about 17s of
+  output every ~90s, against the altar's 30s per 90s, so it is a bonus and never the plan.
+  *When* one appears is session timing in the UI, not saved state; missing one costs nothing.
+  There is no stake and no loss, so it stays clear of the gambling rules (`docs/MARKET.md`).
+- **Station steps.** A source's building grows at 10/25/50/100/200 owned
+  (`ui/world/stations.ts`). Art only; the ×2s are still `SOURCE_MILESTONES`.
+- **The Colony.** One named cat per source (`ui/world/roster.ts`). "Met" is derived from tier
+  and `owned`, so there is nothing to save.
+- **Walter's hats.** Each is the prize for one Record and does nothing. `hat` is the only
+  cosmetic in the save.
+- **Records** grew from 17 to 33. Each is still +`ACHIEVEMENT_BONUS`, so the full set went
+  from ×1.17 to ×1.33, spread across the whole climb.
+
+`stats.strikes/sparks/boops/meals` and `hat` were added to the save as optional fields that
+default to zero and none, so no version bump was needed.
 
 ---
 

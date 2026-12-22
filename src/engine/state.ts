@@ -63,7 +63,8 @@ export function createInitialState(now: number = Date.now()): GameState {
     quests: [],
     achievements: [],
     lastSaved: now,
-    stats: { lifetimePower: 0, ascensions: 0, startedAt: now },
+    stats: { lifetimePower: 0, ascensions: 0, startedAt: now, strikes: 0, sparks: 0, boops: 0, meals: 0 },
+    hat: null,
   };
   for (const src of buildSources(0)) s.sources[src.id] = src;
   for (const node of buildResearch()) s.research[node.id] = node;

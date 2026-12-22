@@ -150,7 +150,7 @@ has to survive `cap sync`, Xcode signing and review.
 | Plugin | Why |
 |---|---|
 | `@capacitor-community/admob` | Rewarded video. The only monetisation in the app. |
-| `@capacitor/status-bar` | Dark glyphs on the parchment theme (see `capacitor.config.ts`). |
+| `@capacitor/status-bar` | Light glyphs on the navy header (see `capacitor.config.ts`). |
 | `@capacitor/app` | **Added 1.0.1.** Native app lifecycle, for away-time crediting. |
 
 `@capacitor/app` exists because **iOS does not reliably deliver `visibilitychange`

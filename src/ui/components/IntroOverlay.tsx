@@ -1,68 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cat } from './Courtyard';
 import { storageRead, storageWrite } from '../../platform/storage';
+import { FURS } from '../world/cat';
+import { fx } from '../feedback';
+import { CatPortrait } from './CatPortrait';
 
 const SEEN_KEY = 'kardashev:ui:intro';
 
 /**
- * First-run intro (design 6c). The premise is delivered *in the courtyard*
- * rather than on abstract text cards: a spotlight vignette isolates whatever
- * Pyrrha is talking about, and she talks you through the first minute.
+ * First-run intro. The premise is delivered *in the courtyard* rather than on
+ * abstract cards: a spotlight picks out whatever Pyrrha is talking about.
  *
- * The spotlight is a radial hole punched in a scrim, moved per beat, so the
- * world stays visible and the tutorial points at real things.
+ * Premise, the dock, the send-off — and no instructions. Anything a player has
+ * to *do* is a tutorial moment (docs/TUTORIAL.md) that appears beside the real
+ * control at the point it will work.
  */
 interface Beat {
-  /** Spotlight centre + radius, in viewport units. */
+  /** Spotlight centre and radius. */
   x: string;
   y: string;
   r: number;
-  /** Where Pyrrha stands — she should stay at the light's edge, not narrate
-   *  from the dark once the spotlight moves on. */
-  cat: string;
   bubbleTop: string;
-  copy: React.ReactNode;
+  copy: string;
 }
 
-/**
- * Premise, the rail, the send-off — and no instructions.
- *
- * The intro used to teach the kneader and the altar too. The altar beat could not
- * be followed (dispatch needs generation, and a new player has none), and neither
- * instruction could be *done* while this overlay covered the screen. Both are now
- * tutorial moments (docs/TUTORIAL.md) that appear beside the real control, at the
- * point it will work, and wait for the player to do it. This keeps only what is
- * worth reading before playing.
- */
 const BEATS: Beat[] = [
-  {
-    x: '50%',
-    y: '52%',
-    r: 120,
-    cat: 'left-[calc(50%-92px)] top-[calc(52%+8px)]',
-    bubbleTop: '150px',
-    copy: (
-      <>
-        Zeus hoards the lightning. We&rsquo;re going to <i>borrow</i> it.
-      </>
-    ),
-  },
-  {
-    x: '88%',
-    y: '58%',
-    r: 130,
-    cat: 'left-[calc(88%-104px)] top-[calc(58%+10px)]',
-    bubbleTop: '150px',
-    copy: <>The Lab, the Wonder, the Market, the Agora. Everything else lives on that rail.</>,
-  },
-  {
-    x: '50%',
-    y: '55%',
-    r: 420,
-    cat: 'left-[calc(50%-92px)] top-[calc(52%+8px)]',
-    bubbleTop: '150px',
-    copy: <>The city is yours now, keeper. Light it up.</>,
-  },
+  { x: '50%', y: '52%', r: 150, bubbleTop: '58%', copy: 'Zeus hoards the lightning. We’re going to borrow it.' },
+  { x: '50%', y: '100%', r: 270, bubbleTop: '46%', copy: 'The Lab, the Wonder, the Market, the Agora. Everything you need is along the bottom.' },
+  { x: '50%', y: '60%', r: 560, bubbleTop: '190px', copy: 'The city is yours now, keeper. Light it up.' },
 ];
 
 /** Whether the intro has already run on this device. */
@@ -90,78 +54,56 @@ export function IntroOverlay({ onFinish }: { onFinish?: () => void }) {
 
   const beat = BEATS[step];
   const last = step === BEATS.length - 1;
-  const advance = () => (last ? finish() : setStep((s) => s + 1));
+  const advance = () => {
+    fx.tap();
+    if (last) finish();
+    else setStep((s) => s + 1);
+  };
 
   return (
-    <div
-      className="absolute inset-0 z-40"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Introduction"
-      onClick={advance}
-    >
-      {/* Spotlight: a soft hole in the scrim, over the living courtyard. */}
+    <div className="absolute inset-0 z-50" role="dialog" aria-modal="true" aria-label="Introduction" onClick={advance}>
       <div
-        className="absolute inset-0 transition-all duration-500"
-        style={{
-          background: `radial-gradient(circle ${beat.r}px at ${beat.x} ${beat.y}, rgba(44,35,24,0) 0%, rgba(44,35,24,0) 62%, rgba(44,35,24,.62) 100%)`,
-        }}
+        key={`light-${step}`}
+        className="scrim absolute inset-0"
+        style={{ background: `radial-gradient(circle ${beat.r}px at ${beat.x} ${beat.y}, transparent 0 82%, rgba(8,13,34,.74) 84%)` }}
       />
 
-
-      {/* Pyrrha, at the light's edge — the courtyard's own tabby. */}
-      <Cat
-        key={step}
-        className={`floaty ${beat.cat} scale-110`}
-        body="#8a7458"
-        bodyDeep="#5c4a36"
-        ear="#6f5a42"
-        tail="#5a4a3a"
-        eye="#7fd0c0"
-        flip
-      />
-
-      {/* Speech bubble with the arrow notch */}
-      <div
-        className="absolute inset-x-6 rounded-2xl border border-line"
-        style={{ top: beat.bubbleTop, background: 'var(--bg-panel)', boxShadow: '0 12px 32px rgba(0,0,0,.3)', padding: '14px 18px' }}
-      >
-        <div className="font-mono text-[10px] font-semibold" style={{ letterSpacing: '.24em', color: 'var(--danger)' }}>
-          PYRRHA · KEEPER OF THE FLAME
+      <div key={step} className="cine-item absolute inset-x-5" style={{ top: beat.bubbleTop }}>
+        <CatPortrait fur={FURS[5]} width={104} height={104} scale={1.3} className="relative -mb-3 ml-2" />
+        <div className="relative rounded-[22px] px-5 pb-4 pt-3.5" style={{ background: '#fff6e2', color: 'var(--ink)', border: '2.5px solid var(--ink)', boxShadow: '0 5px 0 var(--ink)' }}>
+          <div className="font-display text-[16px]" style={{ color: '#c4481a' }}>
+            Pyrrha
+          </div>
+          <p className="mt-0.5 text-[17px] font-extrabold leading-snug">{beat.copy}</p>
+          <div className="mt-3 flex items-center gap-1.5">
+            {BEATS.map((_, i) => (
+              <span key={i} className="h-2.5 rounded-full border-2 transition-all duration-300" style={{ width: i === step ? 24 : 10, background: i === step ? 'var(--amber)' : 'transparent', borderColor: 'var(--ink)' }} />
+            ))}
+            <span className="flex-1" />
+            {!last && (
+              <button
+                className="px-2 py-1.5 text-[14px] font-extrabold opacity-70"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  finish();
+                }}
+              >
+                Skip
+              </button>
+            )}
+            <button
+              ref={btnRef}
+              className="btn btn-gold px-5 pt-1.5 font-display text-[16px]"
+              onClick={(e) => {
+                e.stopPropagation();
+                advance();
+              }}
+            >
+              {last ? 'Light it up' : 'Next'}
+            </button>
+          </div>
         </div>
-        <div className="mt-1.5 font-body text-sm font-medium leading-[1.45]">{beat.copy}</div>
-        <div
-          className="absolute -bottom-2 left-16 h-3.5 w-3.5 rotate-45 border-b border-r border-line"
-          style={{ background: 'var(--bg-panel)' }}
-          aria-hidden
-        />
       </div>
-
-      {/* Step dots */}
-      <div className="absolute inset-x-0 bottom-9 flex justify-center gap-[7px]">
-        {BEATS.map((_, i) => (
-          <span
-            key={i}
-            className="h-1.5 rounded-full transition-all"
-            style={{
-              width: i === step ? 20 : 6,
-              background: i === step ? 'var(--amber)' : 'rgba(251,246,234,.55)',
-            }}
-          />
-        ))}
-      </div>
-
-      <button
-        ref={btnRef}
-        className="absolute bottom-[30px] right-5 font-mono text-[10px] font-semibold"
-        style={{ color: 'rgba(251,246,234,.85)' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          finish();
-        }}
-      >
-        SKIP ▸
-      </button>
     </div>
   );
 }

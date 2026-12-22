@@ -14,25 +14,23 @@ const config = {
   appId: 'com.watcodes.electriccats',
   appName: 'Electric Cats',
   webDir: 'dist',
-  // Parchment shell everywhere, matching --bg. These were #04070e from the old
-  // dark theme, which meant every launch flashed near-black before the Marble &
-  // Gold app painted — it read as a crash on slower devices.
-  backgroundColor: '#f3ead4',
+  // The navy of the header (--bg), so launch never flashes another colour.
+  backgroundColor: '#16244a',
   ios: {
     contentInset: 'never',
-    backgroundColor: '#f3ead4',
+    backgroundColor: '#16244a',
   },
   android: {
-    backgroundColor: '#f3ead4',
+    backgroundColor: '#16244a',
   },
   plugins: {
-    // The app is light, so the status bar needs DARK glyphs. Capacitor's naming
-    // is the opposite of what you'd guess: Style.Light means "dark text, for
-    // light backgrounds". Ignored unless @capacitor/status-bar is installed
+    // The header is dark, so the status bar needs LIGHT glyphs. Capacitor's
+    // naming describes the background: Style.Dark means "light text, for dark
+    // backgrounds". Ignored unless @capacitor/status-bar is installed
     // (it's in `npm run native:install`).
     StatusBar: {
-      style: 'LIGHT',
-      backgroundColor: '#f3ead4',
+      style: 'DARK',
+      backgroundColor: '#16244a',
       overlaysWebView: false,
     },
   },

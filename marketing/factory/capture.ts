@@ -86,12 +86,12 @@ export const SCENES: Record<string, Scene> = {
     play: async (page) => {
       await openSources(page);
       // The cheapest generator you can still afford, re-picked each tap.
-      const buy = () => page.locator('button:not([disabled])', { hasText: /^Buy 1\b/ }).first();
+      const buy = () => page.locator('button:not([disabled])[aria-label^="Buy 1 for"]').first();
       for (let i = 0; i < 18; i++) {
         await buy().click();
         await wait(page, 280);
       }
-      await page.locator('button:not([disabled])', { hasText: /^Buy 10/ }).first().click().catch(() => undefined);
+      await page.locator('button:not([disabled])[aria-label^="Buy 10 for"]').first().click().catch(() => undefined);
       await wait(page, 1500);
     },
   },

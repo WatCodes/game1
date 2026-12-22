@@ -472,10 +472,7 @@ Each subsequent tier should feel faster to re-climb thanks to KP.
 
 ## 7. UX & juice
 
-- **Aesthetic:** high-voltage control room / SCADA readout. Deep grid-blue-black, electric
-  cyan (live current), voltage amber (power/energy), violet (ascension). Monospace for all
-  numeric readouts (meter feel); a technical display face for headers. Tokens in
-  `src/ui/theme/tokens.css` — carry these palette values.
+- **Aesthetic:** "Ink & Lightning" — see [LOOK.md](LOOK.md).
 - **Signature element:** a live top **power meter** that ticks like a real instrument, plus
   the megaproject that visibly assembles stage by stage (rings lighting up for the Dyson
   builds). Spend the boldness there; keep everything else quiet.

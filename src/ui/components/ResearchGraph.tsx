@@ -1,8 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
-import { DEFAULT_CONFIG, reconcile, settle, step, type SimEdge, type SimNode } from '../graph/simulation';
+import { DEFAULT_CONFIG as BASE_CONFIG, reconcile, settle, step, type SimEdge, type SimNode } from '../graph/simulation';
 import { atEvent, fx } from '../feedback';
+
+/** The simulation's own tuning, opened out for badges with names on them. */
+const DEFAULT_CONFIG = { ...BASE_CONFIG, repulsion: 5200, springLength: 112, centerPull: 0.0042, jitter: 0.03 };
+
+/** What a node does, at a glance. Drawn about 0,0 in a 24-unit box. */
+const GLYPH: Record<string, string> = {
+  power: 'M2.500-10-7 1.500h5L-4 10 7.500-2.500H2L5-10z',
+  source: 'M-2-8h4v6h6v4H2v6h-4V2h-6v-4h6z',
+  research: 'M-3-9h6v5L8 5c1 2 0 4-2 4H-6c-2 0-3-2-2-4l5-9z',
+  save: 'M0 9C-9 3-9-3-6-6c2-2 5-1 6 1 1-2 4-3 6-1 3 3 3 9-6 15z',
+  time: 'M0-9A9 9 0 1 1 0 9 9 9 0 1 1 0-9zM-1.500-6v7l5 3 1.500-2.500-3.500-2V-6z',
+  auto: 'M-9 3c0-5 4-8 9-8s9 3 9 8v3H-9zM-7-4v-6l5 4zM7-4v-6L2-6z',
+  build: 'M-9-3 0-10 9-3v2H-9zM-8 1h4v6h-4zM-2 1h4v6h-4zM4 1h4v6H4zM-9 7.500H9V10H-9z',
+};
+
+const GLYPH_FOR: Record<string, string> = {
+  unlockSource: 'source',
+  multRpRate: 'research',
+  reduceUpkeep: 'save',
+  reduceDemand: 'save',
+  increaseOfflineCap: 'time',
+  unlockAutomation: 'auto',
+  reduceMegaprojectCost: 'build',
+  reduceDecommission: 'build',
+};
 
 interface Viewport {
   tx: number;
@@ -53,7 +78,9 @@ export function ResearchGraph() {
   // than the accumulator can build up 16 ms of frame time.
   const edgesRef = useRef<SimEdge[]>([]);
   const rafRef = useRef<number | null>(null);
-  const viewportRef = useRef<Viewport>({ ...DEFAULT_VIEWPORT });
+  // A late-game tree is four times the size of the first; start further out.
+  const home = { ...DEFAULT_VIEWPORT, scale: research.length > 45 ? 0.8 : research.length > 20 ? 1 : DEFAULT_VIEWPORT.scale };
+  const viewportRef = useRef<Viewport>(home);
   const pointersRef = useRef<Map<number, PointerState>>(new Map());
   const pinchStateRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
 
@@ -325,7 +352,7 @@ export function ResearchGraph() {
   const projectCriticalCount = research.filter((r) => r.projectCritical).length;
 
   const resetView = () => {
-    viewportRef.current = { ...DEFAULT_VIEWPORT };
+    viewportRef.current = { ...home };
     applyViewport();
   };
 
@@ -333,7 +360,7 @@ export function ResearchGraph() {
   return (
     <div className="relative flex h-full flex-col">
       {/* Filter row */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-line/60 px-3 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ink)] px-3 py-2 text-[13px]">
         <span className="font-mono text-ink-dim">
           RP <span className="text-current">{formatShort(Math.floor(rp))}</span>
         </span>
@@ -349,23 +376,19 @@ export function ResearchGraph() {
         )}
         <span className="flex-1" />
         <button
-          className={`rounded border px-2 py-0.5 font-mono uppercase tracking-wider transition-colors ${
-            affordableOnly
-              ? 'border-volt text-volt'
-              : 'border-line text-ink-dim hover:border-ink hover:text-ink'
-          }`}
+          className={`btn px-2.5 pt-1 text-[13px] ${affordableOnly ? 'btn-gold' : ''}`}
           onClick={() => setAffordableOnly((v) => !v)}
           aria-pressed={affordableOnly}
           title="Dim nodes you can't afford right now"
         >
-          affordable ({affordableCount})
+          Can afford ({affordableCount})
         </button>
         <button
-          className="rounded border border-line px-2 py-0.5 font-mono uppercase tracking-wider text-ink-dim transition-colors hover:border-ink hover:text-ink"
+          className="btn px-2.5 pt-1 text-[13px]"
           onClick={resetView}
           title="Recenter and reset zoom"
         >
-          center
+          Center
         </button>
       </div>
 
@@ -402,8 +425,11 @@ export function ResearchGraph() {
                   y1={0}
                   x2={0}
                   y2={0}
-                  stroke={active ? 'var(--cyan)' : 'var(--grid-line)'}
-                  strokeWidth={active ? 1.2 : 0.9}
+                  stroke={to?.purchased ? '#3f9b70' : active ? 'var(--amber)' : 'var(--grid-line)'}
+                  strokeWidth={active ? 7 : 5}
+                  strokeLinecap="round"
+                  strokeDasharray={active && !to?.purchased ? '2 13' : undefined}
+                  className={active && !to?.purchased ? 'edge-live' : undefined}
                   strokeOpacity={affordableOnly && !to?.affordable ? 0.15 : 0.7}
                 />
               );
@@ -413,22 +439,14 @@ export function ResearchGraph() {
             {research.map((r) => {
               const dim = affordableOnly && !(r.available && r.affordable) && !r.purchased;
               const isSelected = r.id === selectedId;
-              let fill = 'var(--bg-panel)';
-              let stroke = 'var(--text-dim)';
-              if (r.purchased) {
-                fill = 'var(--cyan)';
-                stroke = 'var(--cyan)';
-              } else if (r.available && r.affordable) {
-                fill = 'var(--amber)';
-                stroke = 'var(--amber)';
-              } else if (r.available) {
-                fill = 'var(--bg-raised)';
-                stroke = 'var(--cyan-dim)';
-              }
-              // A megaproject stage is gated behind this node — violet outranks
-              // the affordability colours, since it answers "what unblocks my build?"
-              if (r.projectCritical) stroke = 'var(--violet)';
-              const radius = r.purchased ? 12 : r.available ? 12 : 8;
+              // Violet outranks the affordability colours: it answers "what
+              // unblocks my build?"
+              const ready = r.available && r.affordable && !r.purchased;
+              const fill = r.purchased ? 'var(--ok)' : ready ? 'var(--amber)' : r.projectCritical ? 'var(--violet)' : r.available ? 'var(--cyan)' : '#3a4f8c';
+              const radius = r.purchased ? 24 : r.available ? 34 : 25;
+              const words = r.name.split(' ');
+              const cut = Math.ceil(words.length / 2);
+              const lines = r.name.length > 13 && words.length > 1 ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [r.name];
               return (
                 <g
                   key={r.id}
@@ -444,7 +462,7 @@ export function ResearchGraph() {
                     data-node-id={r.id}
                     cx={0}
                     cy={0}
-                    r={30}
+                    r={46}
                     fill="transparent"
                     style={{ pointerEvents: 'all', cursor: 'pointer', touchAction: 'none' }}
                   />
@@ -452,28 +470,34 @@ export function ResearchGraph() {
                     <circle
                       cx={0}
                       cy={0}
-                      r={radius + 4}
+                      r={radius + 10}
                       fill="none"
                       stroke="var(--violet)"
                       strokeOpacity={0.75}
-                      strokeWidth={1.5}
-                      strokeDasharray="3 2"
+                      strokeWidth={4}
+                      strokeDasharray="9 7"
                       style={{ pointerEvents: 'none' }}
                     />
                   )}
                   {isSelected && (
-                    <circle cx={0} cy={0} r={radius + 6} fill="none" stroke="var(--cyan)" strokeOpacity={0.5} strokeWidth={2} style={{ pointerEvents: 'none' }} />
+                    <circle cx={0} cy={0} r={radius + 9} fill="none" stroke="var(--cyan)" strokeWidth={5} style={{ pointerEvents: 'none' }} />
                   )}
-                  <circle
-                    cx={0}
-                    cy={0}
-                    r={radius}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={2}
-                    opacity={dim ? 0.25 : 1}
-                    style={{ pointerEvents: 'none' }}
-                  />
+                  <g opacity={dim ? 0.3 : 1} style={{ pointerEvents: 'none' }}>
+                    <g className={ready ? 'node-ready' : undefined}>
+                      <circle cy={4} r={radius} fill="var(--ink)" />
+                      <circle r={radius} fill={fill} stroke="var(--ink)" strokeWidth={5} />
+                      <path d={GLYPH[GLYPH_FOR[r.kind] ?? 'power']} transform={`scale(${radius / 17})`} fill={r.purchased || r.available ? 'var(--ink)' : '#8ea3da'} />
+                    </g>
+                    {(r.available || isSelected) && !r.purchased && (
+                      <text textAnchor="middle" y={radius + 26} className="node-label">
+                        {lines.map((l, i) => (
+                          <tspan key={l} x={0} dy={i ? 21 : 0}>
+                            {l}
+                          </tspan>
+                        ))}
+                      </text>
+                    )}
+                  </g>
                 </g>
               );
             })}
@@ -482,32 +506,28 @@ export function ResearchGraph() {
 
         {/* Detail card */}
         {selected && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
-            <div className="glass-deep pointer-events-auto rounded-lg border border-line p-3">
+          <div key={selected.id} className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
+            <div className="badge-in card pointer-events-auto p-3.5">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm font-semibold">
+                <span className="font-display text-[19px] leading-tight">
                   {selected.purchased && '✓ '}
                   {selected.name}
                 </span>
-                <span className="font-mono text-[11px] text-ink-dim">T{selected.tier}</span>
+                <span className="font-mono text-[13px] text-ink-dim">T{selected.tier}</span>
               </div>
-              <p className="mt-1 text-xs text-ink-dim">{selected.desc}</p>
+              <p className="mt-1 text-[14px] leading-snug text-ink-dim">{selected.desc}</p>
               {selected.projectCritical && (
-                <p className="mt-1 text-[11px] text-ascend">⚡ A megaproject stage is locked behind this.</p>
+                <p className="mt-1 text-[13px] text-ascend">A Wonder stage is locked behind this.</p>
               )}
               {selected.purchased ? (
-                <p className="mt-1.5 text-[11px] text-ok">Complete.</p>
+                <p className="mt-1.5 text-[13px] text-ok">Complete.</p>
               ) : selected.missingPrereqs.length > 0 ? (
-                <p className="mt-1.5 text-[11px] text-ink-dim">
+                <p className="mt-1.5 text-[13px] text-ink-dim">
                   Requires: {selected.missingPrereqs.join(', ')}
                 </p>
               ) : (
                 <button
-                  className={`mt-2 w-full rounded border px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
-                    selected.affordable
-                      ? 'border-current-dim text-current hover:bg-raised'
-                      : 'border-line text-ink-dim cursor-not-allowed'
-                  }`}
+                  className="btn btn-gold mt-2.5 w-full pt-2.5 pb-3 font-display text-[17px]"
                   disabled={!selected.affordable}
                   onClick={(e) => (buyResearchNode(selected.id) ? fx.research(atEvent(e)) : fx.deny())}
                 >
@@ -515,10 +535,10 @@ export function ResearchGraph() {
                 </button>
               )}
               <button
-                className="mt-1.5 w-full rounded border border-line px-2 py-1 text-[10px] text-ink-dim transition-colors hover:border-ink hover:text-ink"
+                className="btn mt-2 w-full pt-1.5 text-[13px]"
                 onClick={() => setSelectedId(null)}
               >
-                close
+                Close
               </button>
             </div>
           </div>

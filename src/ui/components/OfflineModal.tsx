@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort, formatTime } from '../../engine/format';
 import { adsAvailable } from '../../platform/ads';
-import { Cat } from './Courtyard';
-import { DEFAULT_CATS, type CatSkin } from './AgeFrame';
+import { FURS } from '../world/cat';
+import { CatPortrait } from './CatPortrait';
+import { atEvent, fx } from '../feedback';
 
 /**
  * "While you were away" (design 6b) — the return moment. The cats kept the grid
@@ -14,32 +15,6 @@ import { DEFAULT_CATS, type CatSkin } from './AgeFrame';
  * front-and-centre: watching doubles the take, and a plain Collect ×1 is always
  * there so an ad failure can never gate progress.
  */
-
-/** A curled-up sleeping cat — the mockup's dozing tabby with its `z z`. */
-function SleepingCat({ skin }: { skin: CatSkin }) {
-  return (
-    <div className="absolute bottom-[18px] left-[54%] scale-95">
-      {/* low, curled body */}
-      <div
-        className="h-[18px] w-[42px]"
-        style={{ background: `linear-gradient(160deg, ${skin.body}, ${skin.bodyDeep})`, borderRadius: '50% 50% 40% 40%' }}
-      />
-      {/* head resting */}
-      <div className="absolute -top-2 left-0.5 h-3.5 w-4 rounded-full" style={{ background: skin.body }} />
-      <div
-        className="absolute -top-[13px] left-0.5 h-0 w-0"
-        style={{ borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${skin.ear}` }}
-      />
-      <div
-        className="absolute -top-[13px] left-[9px] h-0 w-0"
-        style={{ borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${skin.ear}` }}
-      />
-      {/* closed eye — a soft line, not a dot */}
-      <div className="absolute -top-[3px] left-[5px] h-0.5 w-2 rounded-full" style={{ background: 'var(--text)', opacity: 0.5 }} />
-      <div className="twinkle absolute -top-4 -right-2 font-mono text-[9px] text-ink-dim">z z</div>
-    </div>
-  );
-}
 
 export function OfflineModal() {
   const offline = useGame((s) => s.offline);
@@ -62,45 +37,40 @@ export function OfflineModal() {
   if (!offline) return null;
 
   const earnedCredits = offline.creditsGained > 0;
-  const [watch, doze] = DEFAULT_CATS;
 
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center p-6"
-      style={{ background: 'radial-gradient(ellipse at 50% 40%, rgba(44,35,24,.62), rgba(24,18,10,.82))' }}
+      style={{ background: 'rgba(8,13,34,.74)' }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="offline-modal-title"
     >
       <div
-        className="w-full max-w-sm overflow-hidden rounded-[22px] border border-line"
-        style={{ background: 'var(--bg-panel)', boxShadow: '0 24px 60px rgba(0,0,0,.45)' }}
+        className="w-full max-w-sm cine-item overflow-hidden rounded-[24px] border-[2.5px]"
+        style={{ background: 'var(--bg-panel)', borderColor: 'var(--ink)', boxShadow: '0 6px 0 var(--ink)' }}
       >
         {/* --- masthead --- */}
         <div className="px-5 pb-1 pt-6 text-center">
-          <div className="font-mono text-[10px] font-semibold tracking-[.3em] text-current">
-            AWAY {formatTime(offline.seconds).toUpperCase()}
+          <div className="font-mono text-[12px] font-semibold text-current">
+            Away {formatTime(offline.seconds)}
           </div>
-          <h2 id="offline-modal-title" className="mt-2 font-display text-2xl font-semibold" style={{ letterSpacing: '.08em' }}>
+          <h2 id="offline-modal-title" className="mt-2 font-display text-[26px] leading-tight">
             The Cats Kept Watch
           </h2>
-          <p className="mt-1.5 font-body text-[12px] italic leading-snug text-ink-dim">
+          <p className="mt-1.5 font-body text-[13.5px] leading-snug text-ink-dim">
             The grid never slept. Neither did they — mostly.
           </p>
         </div>
 
         {/* --- one on watch, one asleep on the ledger --- */}
-        <div className="relative mt-2 h-[76px]">
-          {/* The Cat anchors at its body, with head/ears above and tail below,
-              so it needs headroom above and a clear gap to the tally card. */}
-          <div className="absolute bottom-5 left-[34%]">
-            <Cat className="floaty" {...watch} />
-          </div>
-          <SleepingCat skin={doze} />
+        <div className="mt-1 flex items-end justify-center gap-3">
+          <CatPortrait fur={FURS[1]} width={96} height={96} scale={1.15} />
+          <CatPortrait fur={FURS[0]} pose="loaf" width={96} height={70} scale={1.15} />
         </div>
 
         {/* --- the tally --- */}
-        <div className="mx-[18px] mt-1 overflow-hidden rounded-xl border border-line" style={{ background: 'var(--bg-raised)' }}>
+        <div className="card mx-[18px] mt-1 overflow-hidden">
           <TallyRow label="Power generated" value={formatPower(offline.powerGained)} />
           <TallyRow
             label="Credits earned"
@@ -127,8 +97,7 @@ export function OfflineModal() {
             <>
               <button
                 ref={doubleRef}
-                className="flex w-full items-center justify-center gap-2 rounded-[13px] px-4 py-3.5 font-display text-[13px] font-bold tracking-[.14em] text-[#2c2318] transition-transform active:scale-[.98] disabled:opacity-60"
-                style={{ background: 'linear-gradient(180deg, var(--gold-lit), var(--gold-deep))', boxShadow: '0 6px 16px -6px rgba(169,120,31,.8)' }}
+                className="btn btn-gold sheen flex w-full items-center justify-center gap-2 px-4 pt-3 pb-3.5 font-display text-[17px]"
                 disabled={claiming}
                 onClick={async () => {
                   if (claiming) return;
@@ -152,9 +121,12 @@ export function OfflineModal() {
                 )}
               </button>
               <button
-                className="mt-2 w-full rounded-[11px] py-2 font-mono text-[11px] text-ink-dim transition-colors hover:text-ink disabled:opacity-60"
+                className="btn mt-2.5 w-full pt-2 pb-2.5 text-[14px]"
                 disabled={claiming}
-                onClick={dismissOffline}
+                onClick={(e) => {
+                  fx.claim(atEvent(e));
+                  dismissOffline();
+                }}
               >
                 Collect ×1 and return
               </button>
@@ -162,11 +134,10 @@ export function OfflineModal() {
           ) : (
             <button
               ref={doubleRef}
-              className="w-full rounded-[13px] px-4 py-3.5 font-display text-[13px] font-bold tracking-[.14em] text-[#2c2318] transition-transform active:scale-[.98]"
-              style={{ background: 'linear-gradient(180deg, var(--gold-lit), var(--gold-deep))', boxShadow: '0 6px 16px -6px rgba(169,120,31,.8)' }}
+              className="btn btn-gold sheen flex w-full items-center justify-center gap-2 px-4 pt-3 pb-3.5 font-display text-[17px]"
               onClick={dismissOffline}
             >
-              COLLECT &amp; RETURN
+              COLLECT
             </button>
           )}
         </div>
@@ -188,9 +159,9 @@ function TallyRow({
 }) {
   const color = tone === 'gold' ? 'text-volt' : tone === 'blue' ? 'text-current' : 'text-ink';
   return (
-    <div className={`flex items-center justify-between px-3.5 py-2.5 ${last ? '' : 'border-b border-line'}`}>
-      <span className="font-body text-[12px] text-ink-dim">{label}</span>
-      <span className={`font-mono text-[12px] font-bold ${color}`}>{value}</span>
+    <div className={`flex items-center justify-between px-3.5 py-2.5 ${last ? '' : 'border-b-2 border-[var(--ink)]'}`}>
+      <span className="text-[14px] text-ink-dim">{label}</span>
+      <span className={`font-display text-[16px] ${color}`}>{value}</span>
     </div>
   );
 }

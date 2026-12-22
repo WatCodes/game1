@@ -29,24 +29,19 @@ export function StrandedBanner({ onOpen }: { onOpen: () => void }) {
 
   return (
     <button
-      className="pointer-events-auto mx-3 mt-1.5 flex w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-transform active:scale-[.99]"
-      style={{ borderColor: 'var(--danger)', background: 'rgba(187,83,52,.10)' }}
+      className="pointer-events-auto btn btn-terra mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center gap-2.5 px-3 pt-1.5 text-left"
       onClick={onOpen}
     >
-      <span className="shrink-0 text-base leading-none" aria-hidden>
-        ⚠
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-mono text-[10px] font-semibold tracking-[.16em]" style={{ color: 'var(--danger)' }}>
-          GRID FULL · {strandedPct}% WASTED
+        <span className="block font-display text-[14px]">
+          Grid full · {strandedPct}% wasted
         </span>
-        <span className="mt-0.5 block font-body text-[11px] leading-snug text-ink-dim">
-          You&rsquo;re making more power than your lines can carry. Buying generators won&rsquo;t help until you
-          upgrade Transmission.
+        <span className="mt-0.5 block text-[12px] leading-snug">
+          Your lines can’t carry any more. Upgrade Transmission.
         </span>
       </span>
-      <span className="shrink-0 font-mono text-[10px] font-semibold" style={{ color: 'var(--danger)' }}>
-        FIX ▸
+      <span className="shrink-0 font-display text-[14px]">
+        Fix ›
       </span>
     </button>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useGameTick } from './hooks/useGameTick';
 import { useGame } from '../store/gameStore';
 import { prime, setHum } from './audio';
@@ -27,7 +27,8 @@ import { IntroOverlay, introSeen } from './components/IntroOverlay';
 import { ObjectiveStrip } from './components/ObjectiveStrip';
 import { Courtyard } from './components/Courtyard';
 import { Popup } from './components/Popup';
-import { RightRail, type RailId } from './components/RightRail';
+import { Dock, type DockId } from './components/Dock';
+import { usePresence } from './motion';
 import { SoundToggle } from './components/SoundToggle';
 import { HelpButton } from './components/HelpButton';
 import { HelpPanel } from './components/HelpPanel';
@@ -35,27 +36,28 @@ import { AdOfferCard } from './components/AdOfferCard';
 import { TutorialLayer } from './components/TutorialLayer';
 import { StrandedBanner } from './components/StrandedBanner';
 
-const TITLES: Record<RailId, string> = {
-  lab: 'THE LAB',
-  wonder: 'THE WONDER',
-  market: 'THE MARKET',
-  agora: 'THE AGORA',
-  ascend: 'ASCEND',
+const TITLES: Record<PanelId, string> = {
+  sources: 'Power Sources',
+  lab: 'The Lab',
+  wonder: 'The Wonder',
+  market: 'The Market',
+  agora: 'The Agora',
+  ascend: 'Ascend',
+  help: 'Field Manual',
 };
 
+/** Everything that opens as a sheet. Help has no dock button of its own. */
+type PanelId = DockId | 'help';
+
 /**
- * The home screen IS the courtyard (design 2a). The HUD floats over it, the
- * right rail opens features as pop-ups (2b) rather than swapping full-screen
- * tabs, and the source list lives in a bottom sheet that peeks and expands.
+ * The home screen IS the courtyard. The HUD sits above it, the dock below, and
+ * every system slides up between them as a sheet while the world carries on.
  */
 export default function App() {
   useGameTick();
-  const [popup, setPopup] = useState<RailId | null>(null);
-  // Help is its own flag rather than another RailId: it is not a game system,
-  // it has no rail button, and widening RailId would put it in the badge and
-  // title maps where it does not belong.
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelId | null>(null);
+  const [shown, leaving] = usePresence(panel);
+  const close = useCallback(() => setPanel(null), []);
   const canAscend = useGame((s) => s.display.ascend.can);
   const dailyReady = useGame((s) => s.display.shop.canClaimDaily);
   const pps = useGame((s) => s.display.pps);
@@ -64,7 +66,7 @@ export default function App() {
   const modalOpen = !!offline || !!cinematic;
   const [introDone, setIntroDone] = useState(introSeen);
   // Tutorial beats never start behind anything else — docs/TUTORIAL.md.
-  const tutorialBlocked = !introDone || modalOpen || !!popup || helpOpen;
+  const tutorialBlocked = !introDone || modalOpen || (!!panel && panel !== 'sources');
 
   useEffect(() => {
     const start = () => prime();
@@ -92,125 +94,62 @@ export default function App() {
       });
   }, [introDone]);
   useEffect(() => setHum(pps), [pps]);
+  // Ascending should end on the new age, not on the panel you left from.
+  useEffect(() => {
+    if (cinematic) setPanel(null);
+  }, [cinematic]);
 
   return (
     <div className="app-frame relative mx-auto max-w-md overflow-hidden">
       <div className="contents" {...(modalOpen ? { inert: '' } : {})}>
         {/* The world, always rendered and always animating. */}
-        <Courtyard />
+        <Courtyard lifted={panel === 'sources'} />
 
-        {/* Top HUD — floats on a scrim so the courtyard reads behind it. */}
-        <header
-          className="safe-top pointer-events-none absolute inset-x-0 top-0 z-20"
-          // The HUD used to fade out from 55%, which was fine over Athens's pale
-          // sky and illegible over the night ages — the courtyard bled straight
-          // through the readouts. It now stays solid and fades only at the very
-          // bottom edge, into the same parchment rather than into grey.
-          style={{ background: 'linear-gradient(var(--bg) 96%, rgba(243,234,212,0))' }}
-        >
-          <div className="pointer-events-auto">
-            <PowerMeter />
-            <ResourceBar />
-            <ObjectiveStrip
-              onOpen={(target) => {
-                setHelpOpen(false);
-                if (target === 'sources') {
-                  setPopup(null);
-                  setSheetOpen(true);
-                } else setPopup(target);
-              }}
-            />
-            {/* Only shows when output is actually being thrown away, and is
-                itself the route to the fix — the Transmission lanes live inside
-                the sources sheet, which is collapsed by default. */}
-            <StrandedBanner
-              onOpen={() => {
-                setPopup(null);
-                setSheetOpen(true);
-              }}
-            />
-          </div>
+        <header data-hud className="safe-top absolute inset-x-0 top-0 z-20" style={{ background: 'var(--bg)' }}>
+          <PowerMeter
+            tools={
+              <>
+                <SoundToggle />
+                <HelpButton onOpen={() => setPanel((p) => (p === 'help' ? null : 'help'))} />
+              </>
+            }
+          />
+          <ResourceBar />
+          <ObjectiveStrip onOpen={setPanel} />
+          {/* Only shows when output is actually being thrown away, and is
+              itself the route to the fix — the Transmission lanes live inside
+              the sources sheet. */}
+          <StrandedBanner onOpen={() => setPanel('sources')} />
+          <div className="meander" aria-hidden />
         </header>
 
-        <SoundToggle />
-        <HelpButton
-          onOpen={() => {
-            setPopup(null); // never stack two panels
-            setHelpOpen(true);
-          }}
-        />
+        {shown && (
+          <Popup key={shown} title={TITLES[shown]} onClose={close} leaving={leaving} half={shown === 'sources'}>
+            {shown === 'sources' && <SourcesPanel />}
+            {shown === 'help' && <HelpPanel />}
+            {shown === 'lab' && <ResearchGraph />}
+            {shown === 'wonder' && <MegaprojectPanel />}
+            {shown === 'market' && <MarketPanel />}
+            {shown === 'agora' && <ShopPanel />}
+            {shown === 'ascend' && (
+              <div className="cascade flex flex-col gap-3 p-3">
+                <AscendPanel />
+                <PantheonPanel />
+                <LeaderboardsButton />
+                <AchievementsList />
+                <DataControls />
+                <BugReport />
+                <CheatPanel />
+              </div>
+            )}
+          </Popup>
+        )}
 
-        <RightRail
-          active={popup}
-          onSelect={(id) => setPopup((cur) => (cur === id ? null : id))}
+        <Dock
+          active={panel === 'help' ? null : panel}
+          onSelect={(id) => setPanel((cur) => (cur === id ? null : id))}
           badges={{ ascend: canAscend, agora: dailyReady }}
         />
-
-        {/* Bottom sheet: peek shows the header, tap to expand the full list. */}
-        {!popup && !helpOpen && (
-          <div
-            className="absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] border-t border-line"
-            style={{
-              background: 'var(--bg-panel)',
-              boxShadow: '0 -8px 24px rgba(0,0,0,.12)',
-              maxHeight: sheetOpen ? '68%' : undefined,
-            }}
-          >
-            <button
-              className="safe-bottom flex w-full flex-col items-center gap-1.5 px-4 pb-1 pt-2"
-              onClick={() => setSheetOpen((v) => !v)}
-              aria-expanded={sheetOpen}
-              data-tutorial="sources"
-            >
-              <span className="h-1 w-[38px] rounded-full" style={{ background: 'var(--grid-line)' }} />
-              <span className="flex w-full items-center justify-between">
-                <span className="font-display text-xs font-semibold" style={{ letterSpacing: '.1em' }}>
-                  POWER SOURCES
-                </span>
-                <span className="font-mono text-[9px] text-ink-dim">{sheetOpen ? 'TAP TO CLOSE ⌄' : 'TAP TO OPEN ⌃'}</span>
-              </span>
-            </button>
-            {sheetOpen && (
-              <div className="max-h-[calc(68vh-56px)] overflow-y-auto pb-3">
-                <SourcesPanel />
-              </div>
-            )}
-          </div>
-        )}
-
-        {helpOpen && (
-          <Popup title="FIELD MANUAL" onClose={() => setHelpOpen(false)}>
-            <HelpPanel />
-          </Popup>
-        )}
-
-        {popup && (
-          <Popup title={TITLES[popup]} onClose={() => setPopup(null)}>
-            {popup === 'lab' && (
-              <div className="h-[60vh]">
-                <ResearchGraph />
-              </div>
-            )}
-            {popup === 'wonder' && <MegaprojectPanel />}
-            {popup === 'market' && <MarketPanel />}
-            {popup === 'agora' && <ShopPanel />}
-            {popup === 'ascend' && (
-              <>
-                <AscendPanel />
-                <div className="px-3 pb-3">
-                  <PantheonPanel />
-                </div>
-                <div className="flex flex-col gap-2 px-3 pb-3">
-                  <LeaderboardsButton />
-                  <AchievementsList />
-                  <DataControls />
-                  <BugReport />
-                  <CheatPanel />
-                </div>
-              </>
-            )}
-          </Popup>
-        )}
       </div>
 
       <TutorialLayer blocked={tutorialBlocked} />

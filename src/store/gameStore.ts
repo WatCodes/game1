@@ -167,6 +167,7 @@ export interface ResearchView {
   affordable: boolean;
   missingPrereqs: string[];
   projectCritical: boolean; // a megaproject stage is gated behind this node
+  kind: string; // effect kind, which picks the node's icon
 }
 
 export interface StageView extends MegaprojectStage {
@@ -366,6 +367,7 @@ function buildDisplay(s: GameState): DisplaySnapshot {
         affordable: s.rp >= n.cost,
         missingPrereqs: n.prereqs.filter((p) => !s.research[p]?.purchased).map((p) => s.research[p]?.name ?? p),
         projectCritical: projectNeeds.has(n.id) && !n.purchased,
+        kind: n.effect.kind,
       })),
     mega: {
       name: s.megaproject.name,
@@ -743,7 +745,7 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   }
   for (const a of next.achievements) {
     if (a.earned && !prev.achievements.find((p) => p.id === a.id)?.earned) {
-      pushToast('ascend', `🏆 Record: ${a.name} — output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%`);
+      pushToast('ascend', `Record: ${a.name} — output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%`);
     }
   }
 }
@@ -871,8 +873,8 @@ export const useGame = create<GameStore>((set) => {
         const result = fireDispatch(game);
         if (result) {
           dispatchCount += 1;
-          const label = result.peak ? `PEAK ×${CONFIG.PEAK_MULT}! ` : '';
-          pushToast('info', `${label}Dispatch: ${formatPower(result.gained)} sold → +${formatShort(Math.round(result.creditsGained))} CR`);
+          // The courtyard shows the amount itself; only a peak needs saying.
+          if (result.peak) pushToast('milestone', `Peak demand! ×${CONFIG.PEAK_MULT}`);
           refresh();
         }
         return result;

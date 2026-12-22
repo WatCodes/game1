@@ -1,85 +1,91 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { useGame, type SourceView } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
 import { atEvent, fx } from '../feedback';
+import { CoinIcon, LockIcon } from './icons';
 
 export const SourceRow = memo(function SourceRow({ src, credits }: { src: SourceView; credits: number }) {
   const buySource = useGame((s) => s.actions.buySource);
   const toggleAutomation = useGame((s) => s.actions.toggleAutomation);
 
+  // Restart the row's squash on every purchase without remounting its buttons,
+  // which would swallow the next tap of a fast run.
+  const card = useRef<HTMLDivElement>(null);
+  const owned = useRef(src.owned);
+  useEffect(() => {
+    if (src.owned > owned.current && card.current) {
+      card.current.classList.remove('row-pop');
+      void card.current.offsetWidth;
+      card.current.classList.add('row-pop');
+    }
+    owned.current = src.owned;
+  }, [src.owned]);
+
   if (!src.unlocked) {
     return (
-      <div className="striped rounded border border-line bg-panel/50 px-3 py-2 text-xs text-ink-dim">
-        <span className="font-semibold">🔒 {src.name}</span> — locked. Unlock it in Research.
+      <div className="well striped flex items-center gap-2.5 px-3 py-3 text-ink-dim">
+        <LockIcon size={26} />
+        <span className="flex-1 font-display text-[16px]">{src.name}</span>
+        <span className="text-[12px]">Unlock it in the Lab</span>
       </div>
     );
   }
 
-  const producing = src.output > 0;
   const warn = src.nextUnitNet <= 0 && src.owned > 0;
-  const milestoneFrac = Math.min(1, src.owned / src.nextMilestoneAt);
+  // Progress from the last doubling to the next, so the bar empties on success.
+  const frac = Math.min(1, src.owned / src.nextMilestoneAt);
 
-  // White card on parchment — the design's contrast comes from the card
-  // lifting off the background, not from the border alone.
   return (
-    <div className="relative rounded-xl border border-line bg-raised px-3 py-2.5 pl-4 shadow-sm">
-      <span className={`source-rail ${warn ? 'warn' : producing ? 'on' : ''}`} aria-hidden />
-      <div className="flex items-baseline justify-between">
-        <span className="font-body text-[15px] font-semibold">
-          {src.name}
-          {src.automated && (
-            <button
-              className={`ml-1.5 rounded border px-1 text-[9px] uppercase tracking-wider transition-colors ${
-                src.autoPaused
-                  ? 'border-line text-ink-dim hover:text-ink'
-                  : 'border-ok/40 text-ok hover:bg-raised'
-              }`}
-              title={src.autoPaused ? 'Manager paused — tap to resume auto-buying' : 'Manager active — tap to pause auto-buying'}
-              aria-pressed={!src.autoPaused}
-              aria-label={`Auto-buy for ${src.name}: ${src.autoPaused ? 'paused' : 'active'}`}
-              onClick={() => toggleAutomation(src.id)}
-            >
-              {src.autoPaused ? 'auto ⏸' : 'auto'}
-            </button>
-          )}
-        </span>
-        <span className="font-mono text-xs text-ink-dim">
-          ×{formatShort(src.milestoneMult)} · <span className="text-ink">{src.owned}</span> owned
+    <div ref={card} className="card px-3 pb-3 pt-2.5">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-display text-[18px] leading-tight">{src.name}</span>
+        {src.automated && (
+          <button
+            className={`btn px-2 text-[11px] ${src.autoPaused ? '' : 'btn-green'}`}
+            aria-pressed={!src.autoPaused}
+            aria-label={`Auto-buy for ${src.name}: ${src.autoPaused ? 'paused' : 'active'}`}
+            onClick={() => toggleAutomation(src.id)}
+          >
+            {src.autoPaused ? 'Auto off' : 'Auto on'}
+          </button>
+        )}
+        <span key={src.owned} className="count-pop font-display text-[20px] leading-none">
+          ×{src.owned}
         </span>
       </div>
-      <div className="mt-0.5 flex items-baseline justify-between font-mono text-[11px] text-ink-dim">
+      <div className="mt-0.5 flex items-baseline justify-between text-[12.5px] font-extrabold">
         <span>
           <span className="text-volt">+{formatPower(src.output)}/s</span>
-          {src.upkeep > 0 && <span className="ml-1.5 text-danger/80">−{formatPower(src.upkeep)}/s upkeep</span>}
+          {src.upkeep > 0 && <span className="ml-1.5 text-ink-dim">−{formatPower(src.upkeep)} upkeep</span>}
         </span>
-        <span>
-          {src.toNextMilestone} to ×2
+        {src.milestoneMult > 1 && <span className="text-ok">×{formatShort(src.milestoneMult)} bonus</span>}
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <div className="bar bar-slim flex-1" aria-hidden>
+          <span style={{ width: `${frac * 100}%` }} />
+        </div>
+        <span className="shrink-0 text-[11.5px] font-extrabold text-ink-dim">
+          {src.toNextMilestone} to <span className="text-volt">×2</span>
         </span>
       </div>
-      <div className="milestone-strip mt-1.5" aria-hidden>
-        <span style={{ width: `${milestoneFrac * 100}%` }} />
-      </div>
-      {warn && (
-        <p className="mt-1 font-mono text-[10px] text-danger/90">
-          ⚠ next unit curtails — push to the ×2 milestone or research efficiency
-        </p>
-      )}
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} onBuy={() => buySource(src.id, 1)} />
+      {warn && <p className="mt-1.5 text-[12px] leading-snug text-danger">The next one costs more to run than it makes. Push to the ×2, or research efficiency.</p>}
+      <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+        <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} main onBuy={() => buySource(src.id, 1)} />
         <BuyButton label="Buy 10" cost={src.cost10} gain={src.gain10} affordable={credits >= src.cost10} onBuy={() => buySource(src.id, 10)} />
         <BuyButton
-          label={`Next ×2 (${src.nextCount})`}
+          label="To ×2"
+          sub={`+${src.nextCount}`}
           cost={src.nextCost}
           gain={src.gainNext}
           affordable={credits >= src.nextCost}
           onBuy={() => buySource(src.id, src.nextCount)}
         />
         <BuyButton
-          label={`Max (${src.maxCount})`}
+          label="Max"
+          sub={`+${src.maxCount}`}
           cost={src.maxCount > 0 ? src.maxCost : undefined}
           gain={src.gainMax}
           affordable={src.maxCount > 0}
-          accent
           onBuy={() => buySource(src.id, 'max')}
         />
       </div>
@@ -89,39 +95,41 @@ export const SourceRow = memo(function SourceRow({ src, credits }: { src: Source
 
 function BuyButton({
   label,
+  sub,
   cost,
   gain,
   affordable,
-  accent,
+  main,
   onBuy,
 }: {
   label: string;
+  sub?: string;
   cost: number | undefined;
   gain: number;
   affordable: boolean;
-  accent?: boolean;
+  main?: boolean;
   /** Returns how many were bought. */
   onBuy: () => number;
 }) {
-  const tone = affordable
-    ? accent
-      ? 'border-volt-dim text-volt hover:bg-raised'
-      : 'border-current-dim text-current hover:bg-raised'
-    : 'border-line text-ink-dim';
   return (
     <button
-      className={`rounded border px-2 py-1 text-left font-mono text-[11px] leading-tight transition-all disabled:opacity-40 disabled:cursor-not-allowed ${tone}`}
+      className={`btn flex min-w-0 flex-col items-center px-0.5 pt-1.5 ${main ? 'btn-gold' : 'btn-blue'}`}
       disabled={!affordable}
       onClick={(e) => {
         if (onBuy() > 0) fx.buy(atEvent(e), gain > 0 ? `+${formatPower(gain)}/s` : undefined);
         else fx.deny();
       }}
+      aria-label={`${label}${sub ? ` (${sub})` : ''} for ${cost !== undefined ? formatShort(cost) : 'no'} Credits, adds ${formatPower(gain)} per second`}
     >
-      <div className="flex items-baseline justify-between">
-        <span>{label}</span>
-        <span className="text-volt">{gain > 0 ? `+${formatPower(gain)}/s` : ''}</span>
-      </div>
-      <span className="text-[10px] text-ink-dim">{cost !== undefined ? `${formatShort(cost)} CR` : '—'}</span>
+      <span className="font-display text-[14px] leading-none">
+        {label}
+        {sub && <span className="ml-0.5 text-[10.5px] opacity-75">{sub}</span>}
+      </span>
+      <span className="mt-1 flex items-center gap-0.5 text-[12px] font-black leading-none">
+        <CoinIcon size={13} />
+        {cost !== undefined ? formatShort(cost) : '—'}
+      </span>
+      <span className="mt-1 whitespace-nowrap text-[10.5px] font-extrabold leading-none opacity-80">{gain > 0 ? `+${formatPower(gain)}` : '—'}</span>
     </button>
   );
 }

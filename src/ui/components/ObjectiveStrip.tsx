@@ -18,23 +18,21 @@ export function ObjectiveStrip({ onOpen }: { onOpen: (target: QuestTarget) => vo
 
   if (quest) {
     return (
-      <div className="flex items-center gap-2 border-b border-line/60 px-3 py-1.5" role="status" aria-live="polite">
+      <div className="flex items-center gap-2 px-3 pb-2" role="status" aria-live="polite">
         <button
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="btn btn-terra sheen flex min-w-0 flex-1 items-center gap-2 px-3 pt-1 text-left"
           onClick={() => {
             fx.tap();
             onOpen(quest.target);
           }}
         >
-          <span className="text-[9px] uppercase tracking-wider" style={{ color: 'var(--amber)' }}>
-            quest
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[11px] text-ink">{quest.text}</span>
-          <span className="shrink-0 font-mono text-[10px] text-ink-dim">+{formatShort(quest.reward)} CR ›</span>
+          <span className="font-display text-[13px]">Quest</span>
+          <span className="min-w-0 flex-1 truncate text-[13px]">{quest.text}</span>
+          <span className="shrink-0 font-mono text-[12px]">+{formatShort(quest.reward)} CR ›</span>
         </button>
         {quest.skippable && (
-          <button className="shrink-0 font-mono text-[9px] uppercase text-ink-dim underline" onClick={skip}>
-            skip
+          <button className="shrink-0 px-1 py-1.5 text-[12px] text-ink-dim underline" onClick={skip}>
+            Skip
           </button>
         )}
       </div>
@@ -43,9 +41,12 @@ export function ObjectiveStrip({ onOpen }: { onOpen: (target: QuestTarget) => vo
 
   if (!objective) return null;
   return (
-    <div className="flex items-center gap-2 border-b border-line/60 px-3 py-1.5" role="status" aria-live="polite">
-      <span className="text-[9px] uppercase tracking-wider text-ink-dim">next</span>
-      <span className="min-w-0 flex-1 truncate text-[11px] text-ink">{objective.text}</span>
+    <div className="flex items-baseline gap-2 px-4 pb-2" role="status" aria-live="polite">
+      <span className="sr-only">Next: </span>
+      <span className="font-display text-[14px] leading-none text-volt" aria-hidden>
+        ›
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{objective.text}</span>
     </div>
   );
 }

@@ -15,7 +15,7 @@ currency chip (see below), so the beats never have to carry it.
 
 | Moment | Style | Due when | Done when |
 |---|---|---|---|
-| Intro | tell | first launch | tapped through — premise and the right rail only |
+| Intro | tell | first launch | tapped through — premise and the dock only |
 | Credits | do | after the intro, nothing ever bought | a power source is owned |
 | Altar | do | the altar can actually fire, on an early save | the player has channelled once |
 | Research | do | first research is affordable, none ever bought | a research is bought |

@@ -1,20 +1,26 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentType } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
+import { Rolling } from '../motion';
 import { CurrencyCard, type CardAnchor, type CurrencyId } from './CurrencyCard';
+import { CoinIcon, FlaskIcon, StarIcon } from './icons';
+
+const whole = (n: number) => formatShort(Math.floor(n));
 
 function Chip({
+  id,
   label,
   value,
   rate,
-  tone,
+  Icon,
   active,
   onTap,
 }: {
+  id: CurrencyId;
   label: string;
-  value: string;
+  value: number;
   rate?: string;
-  tone: string;
+  Icon: ComponentType<{ size?: number }>;
   active: boolean;
   onTap: () => void;
 }) {
@@ -22,16 +28,19 @@ function Chip({
     // A button, not a span: players asked what these mean, and tapping the
     // thing you are confused by is the first thing anyone tries.
     <button
-      className={`flex items-center gap-1.5 rounded border px-2 py-0.5 transition-colors ${
-        active ? 'border-volt bg-raised' : 'border-line bg-raised/60 hover:bg-raised'
-      }`}
+      data-counter={id}
+      className="btn flex h-[38px] min-w-0 flex-1 items-center gap-1.5 !rounded-full pl-1 pr-2.5"
       onClick={onTap}
       aria-expanded={active}
-      aria-label={`${label}: ${value}. What is this?`}
+      aria-label={`${label}: ${whole(value)}. What is this?`}
     >
-      <span className="text-[9px] uppercase tracking-wider text-ink-dim">{label}</span>
-      <span className={tone}>{value}</span>
-      {rate && <span className="text-[10px] text-ink-dim">{rate}</span>}
+      <span className="shrink-0">
+        <Icon size={25} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col items-start justify-center">
+        <Rolling value={value} format={whole} className="font-display text-[15px] leading-none" />
+        {rate && <span className="mt-px text-[10.5px] font-extrabold leading-none text-ink-dim">{rate}</span>}
+      </span>
     </button>
   );
 }
@@ -52,12 +61,13 @@ export function ResourceBar() {
     if (r) setAnchor({ top: r.bottom, left: r.left, width: r.width });
     setOpen((cur) => (cur === id ? null : id));
   };
+  const rateText = (n: number) => `+${n < 100 ? n.toFixed(1) : formatShort(n)}/s`;
 
   return (
-    <div ref={bar} className="relative flex items-center justify-between gap-1.5 border-b border-line/60 bg-transparent px-3 py-1.5 font-mono text-xs">
-      <Chip label="RP" value={formatShort(Math.floor(rp))} rate={`+${rpRate.toFixed(2)}/s`} tone="text-current" active={open === 'rp'} onTap={() => toggle('rp')} />
-      <Chip label="CR" value={formatShort(Math.floor(credits))} tone="text-volt" active={open === 'cr'} onTap={() => toggle('cr')} />
-      <Chip label="KP" value={formatShort(kp)} rate={`×${prestige.toFixed(2)}`} tone="text-ascend" active={open === 'kp'} onTap={() => toggle('kp')} />
+    <div ref={bar} className="flex items-center gap-1.5 px-3 pb-2.5 pt-2.5">
+      <Chip id="cr" label="Credits" value={credits} Icon={CoinIcon} active={open === 'cr'} onTap={() => toggle('cr')} />
+      <Chip id="rp" label="Research Points" value={rp} rate={rateText(rpRate)} Icon={FlaskIcon} active={open === 'rp'} onTap={() => toggle('rp')} />
+      <Chip id="kp" label="Kardashev Points" value={kp} rate={`×${prestige < 100 ? prestige.toFixed(1) : formatShort(prestige)}`} Icon={StarIcon} active={open === 'kp'} onTap={() => toggle('kp')} />
       {open && anchor && <CurrencyCard id={open} anchor={anchor} onClose={() => setOpen(null)} />}
     </div>
   );

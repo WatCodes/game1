@@ -6,10 +6,10 @@ export function AchievementsList() {
   const earned = achievements.filter((a) => a.earned).length;
 
   return (
-    <div className="rounded border border-line bg-panel/60 p-3">
+    <div className="card p-3">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-[11px] uppercase tracking-widest text-ink-dim">Records</h3>
-        <span className="font-mono text-[11px] text-ink-dim">
+        <h3 className="font-display text-[17px]">Records</h3>
+        <span className="font-mono text-[13px] text-ink-dim">
           {earned}/{achievements.length} · output <span className="text-volt">×{mult.toFixed(2)}</span>
         </span>
       </div>
@@ -17,14 +17,14 @@ export function AchievementsList() {
         {achievements.map((a) => (
           <div
             key={a.id}
-            className={`rounded border px-2 py-1.5 ${
-              a.earned ? 'border-volt-dim bg-raised/40' : 'striped border-line opacity-60'
+            className={`well px-2.5 py-2 ${
+              a.earned ? '' : 'striped opacity-60'
             }`}
           >
-            <div className={`text-xs font-semibold ${a.earned ? 'text-volt' : 'text-ink-dim'}`}>
-              {a.earned ? '🏆 ' : ''}{a.name}
+            <div className={`text-[13px] font-extrabold ${a.earned ? 'text-volt' : 'text-ink-dim'}`}>
+              {a.name}
             </div>
-            <div className="text-[10px] leading-tight text-ink-dim">{a.desc}</div>
+            <div className="text-[12px] leading-tight text-ink-dim">{a.desc}</div>
           </div>
         ))}
       </div>

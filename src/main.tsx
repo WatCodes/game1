@@ -3,28 +3,17 @@ import { createRoot } from 'react-dom/client';
 import App from './ui/App';
 
 /**
- * Fonts are BUNDLED, not fetched. They used to come from fonts.googleapis.com,
- * which is fatal for the native app: launched without a signal, every heading and
- * readout fell back to Georgia and the whole Marble & Gold look collapsed. Local
- * files also mean no third-party request on cold start, which keeps the privacy
- * policy honest.
- *
- * Only the weights the design actually uses, latin subset only — importing the
- * full families would drag in Cyrillic/Vietnamese/Greek-ext for nothing.
- *   Cinzel  400/600/700 — display headings, always uppercase + wide tracking
- *   Spectral 400/500/600 + 500 italic — body copy and flavour lines
- *   JetBrains Mono 500/600/700 — every number and instrument readout
+ * Fonts are BUNDLED, not fetched: launched without a signal, a native app that
+ * pulls its faces from Google falls back to system type and loses its look.
+ * Local files also mean no third-party request on cold start, which keeps the
+ * privacy policy honest. Latin subset only, and only the weights in use.
+ *   Bagel Fat One — titles, buttons and the big readout
+ *   Nunito 700/800/900 — everything you read, and small numbers
  */
-import '@fontsource/cinzel/latin-400.css';
-import '@fontsource/cinzel/latin-600.css';
-import '@fontsource/cinzel/latin-700.css';
-import '@fontsource/spectral/latin-400.css';
-import '@fontsource/spectral/latin-500.css';
-import '@fontsource/spectral/latin-500-italic.css';
-import '@fontsource/spectral/latin-600.css';
-import '@fontsource/jetbrains-mono/latin-500.css';
-import '@fontsource/jetbrains-mono/latin-600.css';
-import '@fontsource/jetbrains-mono/latin-700.css';
+import '@fontsource/bagel-fat-one/latin-400.css';
+import '@fontsource/nunito/latin-700.css';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/nunito/latin-900.css';
 
 import './ui/theme/index.css';
 

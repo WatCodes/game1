@@ -78,9 +78,9 @@ export function BugReport() {
     `&body=${encodeURIComponent(reportBody())}`;
 
   return (
-    <div className="mt-2 rounded border border-line bg-panel/60 p-3">
-      <h3 className="text-[11px] uppercase tracking-widest text-ink-dim">Report a bug</h3>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-ink-dim">
+    <div className="card p-3">
+      <h3 className="font-display text-[17px]">Report a bug</h3>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-ink-dim">
         Opens your mail app with your device and app version already filled in. Nothing is
         sent until you send it.
       </p>
@@ -90,7 +90,7 @@ export function BugReport() {
         no native dependency, no behaviour to degrade.
       */}
       <a
-        className="mt-2 inline-block rounded border border-line px-2.5 py-1.5 text-[11px] text-ink-dim transition-colors hover:bg-raised hover:text-ink"
+        className="mt-2 inline-block btn px-3 pt-1.5 text-[13px]"
         href={href}
       >
         Email a bug report

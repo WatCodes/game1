@@ -30,8 +30,8 @@ export default defineConfig({
         name: 'Electric Cats',
         short_name: 'Electric Cats',
         description: 'Humans are gone. Cats inherit the world — and the lightning. Power a feline civilisation from one kneading paw to the whole galaxy.',
-        theme_color: '#f3ead4',
-        background_color: '#f3ead4',
+        theme_color: '#16244a',
+        background_color: '#16244a',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

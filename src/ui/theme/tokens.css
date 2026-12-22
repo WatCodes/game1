@@ -1,55 +1,42 @@
-/* "Marble & Gold" — the Greek Courtyard direction (docs/REDESIGN.md).
-   Light parchment surfaces, carved-stone display type, gold + Aegean blue +
-   terracotta accents, with the monospace instrument readouts kept from the
-   old control-room look as a nod to the game's SCADA roots.
+/* "Ink & Lightning": an Aegean-navy cabinet round a bright cartoon world.
+   Three rules keep it one hand: heavy ink outlines on anything you can press,
+   flat colour instead of gradients and glows, and yellow means power — only
+   ever power, or the one button that gets you more of it.
 
-   The Tailwind names in tailwind.config.ts map onto these, so changing a value
-   here restyles the whole app coherently rather than screen by screen. */
+   The Tailwind names in tailwind.config.ts map onto these. `cyan`/`amber` keep
+   their names so existing classes still resolve. */
 :root {
-  --bg: #f3ead4;
-  --bg-panel: #fbf6ea;
-  --bg-raised: #ffffff;
-  --grid-line: #e2d3ad;
+  --ink: #0c1530;
+  --bg: #16244a;
+  --bg-panel: #1c2d5a;
+  --bg-raised: #29407a;
+  --bg-sunk: #121d3d;
+  --grid-line: #3c569b;
 
-  /* `cyan`/`amber` keep their names so every existing class still resolves;
-     they now carry the Aegean blue and gold of the new palette. */
-  --cyan: #2f6f86; /* info, generation, "current" */
-  --cyan-dim: #7ba6b8;
-  --amber: #b8892f; /* gold — accents, CTAs, money */
-  --amber-dim: #d9b769;
-  --violet: #7c5cbf; /* prestige only */
+  --cyan: #6bdcff; /* research, info */
+  --cyan-dim: #3d8fc0;
+  --amber: #ffce2e; /* power, credits, the main action */
+  --amber-dim: #d99a1c;
+  --violet: #cdadff; /* prestige only */
+  --terra: #f0703c; /* the pottery accent: borders, titles */
 
-  --text: #2c2318;
-  --text-dim: #8a7a5f;
-  --ok: #4b7f52;
-  --danger: #bb5334; /* terracotta */
+  --text: #fff6e6;
+  --text-dim: #b1c2ea;
+  --ok: #72e59c;
+  --danger: #ff8a6b;
 
-  /* Gold gradient pair for CTAs */
-  --gold-lit: #caa24a;
-  --gold-deep: #a9781f;
+  --scrim: rgba(8, 13, 34, 0.55);
 
-  /* Scenery (courtyard diorama + 3D backdrops) */
-  --sky: #cfe4ea;
-  --stone: #d8c79c;
-  --stone-deep: #c7b487;
-  --marble: #efe6cf;
-  --marble-deep: #cdbf9d;
-  --sun: #f4b942;
+  --font-display: 'Bagel Fat One', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, sans-serif;
+  /* Numbers. Same face as the body, with figures that don't jiggle. */
+  --font-mono: 'Nunito', ui-rounded, system-ui, sans-serif;
 
-  /* glow ingredients (rgba so they can layer on any bg) */
-  --cyan-glow: rgba(47, 111, 134, 0.4);
-  --cyan-haze: rgba(47, 111, 134, 0.1);
-  --amber-glow: rgba(184, 137, 47, 0.45);
-  --violet-glow: rgba(124, 92, 191, 0.45);
-  --grid-ink: rgba(44, 35, 24, 0.04);
+  /* A little past the mark, then back. */
+  --spring: cubic-bezier(0.3, 1.55, 0.5, 1);
+  --glide: cubic-bezier(0.2, 0.9, 0.25, 1);
 
-  --scrim: rgba(44, 35, 24, 0.42);
-
-  /* Cinzel for headings/labels (always uppercase, wide tracking), Spectral for
-     body and names, JetBrains Mono for every number and readout. */
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
-  --font-body: 'Spectral', Georgia, 'Times New Roman', serif;
+  --dock-h: 78px;
 }
 
 @media (prefers-reduced-motion: reduce) {

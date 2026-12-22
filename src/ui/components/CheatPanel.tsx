@@ -37,20 +37,20 @@ export function CheatPanel() {
   if (!DEV_MODE) return null;
 
   return (
-    <div className="rounded border border-danger/40 bg-panel/60 p-3">
-      <h3 className="text-[11px] uppercase tracking-widest text-danger/80">Dev console</h3>
+    <div className="card p-3">
+      <h3 className="text-[13px] text-danger/80">Dev console</h3>
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         {CHEATS.map(([kind, label]) => (
           <button
             key={kind}
-            className="rounded border border-line px-2 py-1.5 font-mono text-[11px] text-ink-dim transition-colors hover:bg-raised hover:text-ink"
+            className="btn px-2 pt-1.5 text-[13px]"
             onClick={() => devCheat(kind)}
           >
             {label}
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[10px] text-ink-dim">Hidden in production unless the URL has ?dev.</p>
+      <p className="mt-1.5 text-[12px] text-ink-dim">Hidden in production unless the URL has ?dev.</p>
     </div>
   );
 }

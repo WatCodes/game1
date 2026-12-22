@@ -153,7 +153,7 @@ export function TutorialLayer({ blocked }: { blocked: boolean }) {
   const box = useAnchorBox(anchors, frame);
 
   return (
-    <div ref={frame} className="pointer-events-none absolute inset-0 z-30">
+    <div ref={frame} className="pointer-events-none absolute inset-0 z-[42]">
       {moment && current && box && !blocked &&
         (moment.style === 'do' ? (
           <CoachMark box={box} copy={moment.copy} onDismiss={() => finish(current.id)} />
@@ -181,10 +181,10 @@ function bubblePlacement(box: Box) {
 function Bubble({ copy, children }: { copy: string; children?: React.ReactNode }) {
   return (
     <>
-      <div className="font-mono text-[10px] font-semibold" style={{ letterSpacing: '.24em', color: 'var(--danger)' }}>
-        PYRRHA · KEEPER OF THE FLAME
+      <div className="font-display text-[15px]" style={{ color: '#c4481a' }}>
+        Pyrrha
       </div>
-      <div className="mt-1 font-body text-[13px] font-medium leading-[1.45]">{copy}</div>
+      <div className="mt-1 text-[14.5px] font-extrabold leading-[1.45]">{copy}</div>
       {children}
     </>
   );
@@ -199,30 +199,29 @@ function CoachMark({ box, copy, onDismiss }: { box: Box; copy: string; onDismiss
   return (
     <>
       <div
-        className="absolute animate-pulse rounded-2xl"
+        className="absolute coach-ring rounded-2xl"
         style={{
           top: box.top - pad,
           left: box.left - pad,
           width: box.width + pad * 2,
           height: box.height + pad * 2,
-          border: '2px solid var(--amber)',
-          boxShadow: '0 0 18px rgba(184,137,47,.55)',
+          border: '4px solid var(--amber)',
+          boxShadow: '0 0 0 2.5px var(--ink), inset 0 0 0 2.5px var(--ink)',
         }}
         aria-hidden
       />
       <div
-        className="pointer-events-auto absolute rounded-2xl border border-line py-3 pl-4 pr-9"
+        className="pointer-events-auto absolute badge-in rounded-2xl py-3 pl-4 pr-9"
         style={{
           ...bubblePlacement(box),
-          background: 'var(--bg-panel)',
-          boxShadow: '0 12px 32px rgba(0,0,0,.25)',
+          background: '#fff6e2', color: 'var(--ink)', border: '2.5px solid var(--ink)', boxShadow: '0 5px 0 var(--ink)' 
         }}
         role="status"
         aria-live="polite"
       >
         <Bubble copy={copy} />
         <button
-          className="absolute right-2 top-2 rounded px-1.5 py-0.5 font-mono text-[13px] leading-none text-ink-dim hover:text-ink"
+          className="absolute right-2 top-2 rounded px-1.5 py-0.5 font-mono text-[14px] leading-none"
           onClick={onDismiss}
           aria-label="Dismiss tip"
         >
@@ -245,16 +244,16 @@ function TellSpotlight({ box, copy, onDone }: { box: Box; copy: string; onDone: 
       <div
         className="absolute inset-0"
         style={{
-          background: `radial-gradient(circle ${r}px at ${cx}px ${cy}px, rgba(44,35,24,0) 0%, rgba(44,35,24,0) 62%, rgba(44,35,24,.62) 100%)`,
+          background: `radial-gradient(circle ${r}px at ${cx}px ${cy}px, rgba(8,13,34,0) 0%, rgba(8,13,34,0) 62%, rgba(8,13,34,.62) 100%)`,
         }}
       />
       <div
-        className="absolute rounded-2xl border border-line px-4 py-3"
-        style={{ ...bubblePlacement(box), background: 'var(--bg-panel)', boxShadow: '0 12px 32px rgba(0,0,0,.3)' }}
+        className="badge-in absolute rounded-2xl px-4 py-3"
+        style={{ ...bubblePlacement(box), background: '#fff6e2', color: 'var(--ink)', border: '2.5px solid var(--ink)', boxShadow: '0 5px 0 var(--ink)' }}
       >
         <Bubble copy={copy}>
-          <button ref={btn} className="mt-2 font-mono text-[10px] font-semibold text-ink-dim" onClick={onDone}>
-            GOT IT ▸
+          <button ref={btn} className="btn btn-gold mt-2 px-4 pt-1.5 font-display text-[14px]" onClick={onDone}>
+            Got it
           </button>
         </Bubble>
       </div>

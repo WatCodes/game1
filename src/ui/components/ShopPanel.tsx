@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useGame } from '../../store/gameStore';
-import { formatTime } from '../../engine/format';
+import { formatShort, formatTime } from '../../engine/format';
 import { CONFIG } from '../../content/config';
+import { BoltIcon, CoinIcon } from './icons';
 import { AdBoostRow } from './AdBoostRow';
 import { PatronCard } from './PatronCard';
 import { atEvent, fx } from '../feedback';
@@ -31,31 +32,30 @@ function Item({
   onBuy: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-raised px-3.5 py-3">
+    <div className="flex items-center gap-3 card px-3.5 py-3">
       {icon}
       <div className="min-w-0 flex-1">
-        <div className="font-body text-sm font-semibold">
+        <div className="font-body text-[15px] font-extrabold">
           {title}
           {duration && (
-            <span className="ml-1.5 whitespace-nowrap font-mono text-[10px] font-normal text-ink-dim">{duration}</span>
+            <span className="ml-1.5 whitespace-nowrap font-mono text-[12px] font-normal text-ink-dim">{duration}</span>
           )}
         </div>
-        <div className="font-body text-[10.5px] leading-snug text-ink-dim">{desc}</div>
+        <div className="font-body text-[12.5px] leading-snug text-ink-dim">{desc}</div>
       </div>
       {activeLabel ? (
-        <span className="shrink-0 font-mono text-[10px] uppercase text-ok">{activeLabel}</span>
+        <span className="shrink-0 font-mono text-[12px] uppercase text-ok">{activeLabel}</span>
       ) : (
         <button
-          className="shrink-0 rounded-[9px] border px-3 py-2 font-mono text-[11px] font-semibold transition-colors disabled:opacity-45"
-          style={{
-            borderColor: 'var(--amber)',
-            background: affordable ? 'rgba(184,137,47,.1)' : 'transparent',
-            color: 'var(--text)',
-          }}
+          className="btn btn-gold flex shrink-0 items-center gap-1 px-3 pt-1.5 font-display text-[15px]"
           disabled={!affordable}
-          onClick={onBuy}
+          onClick={(e) => {
+            onBuy();
+            fx.upgrade(atEvent(e));
+          }}
         >
-          {cost} CR
+          <CoinIcon size={16} />
+          {formatShort(cost)}
         </button>
       )}
     </div>
@@ -66,8 +66,8 @@ function Item({
 function Tile({ tint, border, color, children }: { tint: string; border: string; color: string; children: ReactNode }) {
   return (
     <div
-      className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] font-mono text-[13px] font-bold"
-      style={{ background: tint, border: `1px solid ${border}`, color }}
+      className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[12px] font-display text-[16px]"
+      style={{ background: tint, border: `2.5px solid ${border}`, color }}
     >
       {children}
     </div>
@@ -85,14 +85,14 @@ export function ShopPanel() {
   const dayIdx = shop.canClaimDaily ? shop.streak % 7 : (shop.streak - 1 + 7) % 7;
 
   return (
-    <div className="flex flex-col gap-2.5 px-4 py-3.5">
+    <div className="flex flex-col gap-2.5 px-3 py-3.5">
       {/* Daily tribute track (design 5b) */}
-      <div className="rounded-xl border border-line bg-raised p-3.5">
+      <div className="card p-3.5">
         <div className="flex items-baseline justify-between">
-          <span className="font-display text-[11px] font-semibold" style={{ letterSpacing: '.2em', color: 'var(--danger)' }}>
-            DAY {shop.streak + (shop.canClaimDaily ? 1 : 0)} · TRIBUTE
+          <span className="font-display text-[18px]">
+            Day {shop.streak + (shop.canClaimDaily ? 1 : 0)} tribute
           </span>
-          <span className="font-mono text-[10px] text-ink-dim">streak {shop.streak}</span>
+          <span className="font-mono text-[12px] text-ink-dim">streak {shop.streak}</span>
         </div>
         <div className="mt-2.5 flex gap-1.5">
           {CONFIG.DAILY_REWARDS.map((r, i) => {
@@ -102,43 +102,36 @@ export function ShopPanel() {
             return (
               <div
                 key={i}
-                className="flex flex-1 flex-col items-center justify-center rounded-md border font-mono"
+                className="flex flex-1 flex-col items-center justify-center rounded-lg border-2 font-mono"
                 style={{
                   height: today ? 38 : 34,
-                  background: today ? 'var(--amber)' : claimed ? 'rgba(184,137,47,.14)' : 'var(--bg-raised)',
-                  borderColor: today || claimed ? 'var(--amber)' : last ? 'var(--danger)' : 'var(--grid-line)',
-                  color: today ? '#fff' : claimed ? 'var(--amber)' : last ? 'var(--danger)' : 'var(--text-dim)',
-                  boxShadow: today ? '0 0 12px rgba(184,137,47,.5)' : undefined,
+                  background: today ? 'var(--amber)' : claimed ? 'var(--ok)' : last ? 'var(--terra)' : 'var(--bg-sunk)',
+                  borderColor: 'var(--ink)',
+                  color: today ? 'var(--ink)' : claimed ? 'var(--ink)' : last ? '#fff6e6' : 'var(--text-dim)',
                 }}
               >
-                <span className="text-[10px] font-bold leading-none">{claimed && !today ? '✓' : r}</span>
-                <span className="mt-0.5 text-[7px] leading-none opacity-80">{today ? 'TODAY' : `D${i + 1}`}</span>
+                <span className="text-[12px] font-bold leading-none">{claimed && !today ? '✓' : r}</span>
+                <span className="mt-0.5 text-[10px] leading-none opacity-80">{today ? 'Today' : `D${i + 1}`}</span>
               </div>
             );
           })}
         </div>
         {shop.canClaimDaily ? (
           <button
-            className="mt-3 w-full rounded-[13px] py-2.5 font-display text-[13px] font-bold transition-opacity hover:opacity-90"
-            style={{
-              background: 'linear-gradient(var(--gold-lit), var(--gold-deep))',
-              color: '#2c2318',
-              letterSpacing: '.16em',
-              boxShadow: '0 6px 16px -6px rgba(169,120,31,.8)',
-            }}
+            className="btn btn-gold sheen mt-3 w-full pt-3 pb-3.5 font-display text-[18px]"
             onClick={(e) => {
               const reward = claimDailyReward();
               if (reward > 0) fx.claim(atEvent(e), `+${reward} CR`);
             }}
           >
-            CLAIM TRIBUTE · +{shop.nextReward} CR
+            Claim +{shop.nextReward} CR
           </button>
         ) : (
-          <p className="mt-2.5 text-center font-body text-[10.5px] italic text-ink-dim">
+          <p className="mt-2.5 text-center font-body text-[12.5px] text-ink-dim">
             Claimed. The next tribute arrives after midnight (+{shop.nextReward} CR).
           </p>
         )}
-        <p className="mt-1.5 text-center font-body text-[10.5px] italic text-ink-dim">
+        <p className="mt-1.5 text-center font-body text-[12.5px] text-ink-dim">
           Miss a day? The first one's forgiven — your streak holds.
         </p>
       </div>
@@ -149,7 +142,7 @@ export function ShopPanel() {
       <PatronCard />
       <Item
         icon={
-          <Tile tint="rgba(52,211,153,.12)" border="rgba(52,150,110,.4)" color="#2e9c73">
+          <Tile tint="var(--ok)" border="var(--ink)" color="var(--ink)">
             ×2
           </Tile>
         }
@@ -163,7 +156,7 @@ export function ShopPanel() {
       />
       <Item
         icon={
-          <Tile tint="rgba(184,137,47,.12)" border="rgba(184,137,47,.4)" color="var(--amber)">
+          <Tile tint="var(--cyan)" border="var(--ink)" color="var(--ink)">
             RP
           </Tile>
         }
@@ -177,9 +170,9 @@ export function ShopPanel() {
       />
       <Item
         icon={
-          <Tile tint="rgba(187,83,52,.12)" border="rgba(187,83,52,.4)" color="var(--danger)">
-            ⚡
-          </Tile>
+          <span className="shrink-0">
+            <BoltIcon size={38} />
+          </span>
         }
         title="Spinning Reserve"
         desc="Recharge the altar to full. Priced at what a full burst is worth, and not sold during peak demand — charge up before one."
@@ -189,7 +182,7 @@ export function ShopPanel() {
         onBuy={() => buyShopBoost('dispatch')}
       />
 
-      <div className="mt-1 flex items-center gap-2 font-body text-[10.5px] italic text-ink-dim">
+      <div className="mt-1 flex items-center gap-2 font-body text-[12.5px] text-ink-dim">
         <span className="h-1.5 w-1.5 rotate-45" style={{ background: 'var(--amber)' }} />
         Credits come from selling power, trading at the Market and daily visits. They buy speed, never progress.
       </div>

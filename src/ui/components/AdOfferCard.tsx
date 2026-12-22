@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BoltIcon } from './icons';
 import { useGame } from '../../store/gameStore';
 import { adsAvailable } from '../../platform/ads';
 import { CONFIG } from '../../content/config';
@@ -44,37 +45,31 @@ export function AdOfferCard() {
   return (
     // pointer-events-none on the positioner, auto on the card: taps anywhere
     // else still reach the game underneath.
-    <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-30 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock-h)+env(safe-area-inset-bottom,0px)+12px)] z-30 flex justify-center px-4">
       <div
-        className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border px-3.5 py-2.5 shadow-lg"
-        style={{
-          borderColor: 'rgba(184,137,47,.5)',
-          background: 'var(--bg-raised)',
-          boxShadow: '0 8px 24px rgba(44,35,24,.22)',
-        }}
+        className="pointer-events-auto flex w-full max-w-md items-center gap-3 px-3.5 py-2.5 card toast-enter"
         role="status"
       >
         <span className="shrink-0 font-mono text-base" aria-hidden>
-          ⚡
+          <BoltIcon size={32} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="font-body text-[12.5px] font-semibold leading-snug">
+          <div className="text-[14px] font-extrabold leading-snug">
             A cat found a spare reel of lightning.
           </div>
-          <div className="font-body text-[10.5px] leading-snug text-ink-dim">
+          <div className="font-body text-[12.5px] leading-snug text-ink-dim">
             {verb} for {label}, {minutes} min. Entirely optional.
           </div>
         </div>
         <button
-          className="shrink-0 rounded-[9px] border px-2.5 py-1.5 font-mono text-[11px] font-semibold disabled:opacity-45"
-          style={{ borderColor: 'var(--amber)', background: 'rgba(184,137,47,.12)', color: 'var(--text)' }}
+          className="btn btn-gold shrink-0 px-3.5 pt-1.5 font-display text-[15px]"
           disabled={busy}
           onClick={() => void accept()}
         >
           ▶
         </button>
         <button
-          className="shrink-0 rounded-[9px] px-2 py-1.5 font-mono text-[13px] leading-none text-ink-dim transition-colors hover:text-ink"
+          className="shrink-0 rounded-[9px] px-2 py-1.5 font-mono text-[14px] leading-none text-ink-dim transition-colors hover:text-ink"
           onClick={dismissAdOffer}
           aria-label="No thanks"
         >

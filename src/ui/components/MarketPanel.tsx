@@ -26,7 +26,7 @@ const holdSeconds = (level: number) =>
 const AMOUNTS = [
   { label: '25%', f: 0.25 },
   { label: '50%', f: 0.5 },
-  { label: 'ALL', f: 1 },
+  { label: 'All', f: 1 },
 ];
 
 /**
@@ -47,7 +47,7 @@ function IndexChart({
   const pts = [...history, current].slice(-48);
   if (pts.length < 2) {
     return (
-      <div className="flex h-[84px] items-center justify-center font-mono text-[10px] text-ink-dim">
+      <div className="flex h-[84px] items-center justify-center font-mono text-[12px] text-ink-dim">
         reading the market…
       </div>
     );
@@ -68,8 +68,8 @@ function IndexChart({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-[84px] w-full" preserveAspectRatio="none" role="img" aria-label="Recent demand">
-      <path d={`${line} L${W},${H} L0,${H} Z`} fill={stroke} opacity={0.12} />
-      <path d={line} fill="none" stroke={stroke} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <path d={`${line} L${W},${H} L0,${H} Z`} fill={stroke} opacity={0.22} />
+      <path d={line} fill="none" stroke={stroke} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       {lines.map((l, i) => (
         <line
           key={i}
@@ -89,9 +89,9 @@ function IndexChart({
 
 function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-line bg-panel p-3">
+    <div className="card p-3">
       <div className="flex items-baseline justify-between">
-        <h3 className="font-display text-[11px] font-semibold" style={{ letterSpacing: '.14em' }}>
+        <h3 className="font-display text-[18px]">
           {title}
         </h3>
         {aside}
@@ -115,33 +115,32 @@ function OrderRow({
   onSet: (price: number | null) => void;
 }) {
   const color = side === 'buy' ? 'var(--cyan)' : 'var(--amber)';
-  const label = side === 'buy' ? 'STORE AT OR BELOW' : 'RELEASE AT OR ABOVE';
+  const label = side === 'buy' ? 'Store at or below' : 'Release at or above';
   const btn =
-    'h-7 w-7 rounded-md border border-line font-mono text-[13px] leading-none text-ink disabled:opacity-30';
+    'btn h-9 w-9 font-display text-[17px] leading-none';
   return (
     <div className="mt-2 flex items-center gap-2">
-      <span className="flex-1 font-mono text-[10px] font-semibold" style={{ color }}>
+      <span className="flex-1 font-mono text-[12px] font-semibold" style={{ color }}>
         {label}
       </span>
       {value === null ? (
         <button
-          className="rounded-md border px-2.5 py-1 font-mono text-[10px] font-semibold"
-          style={{ borderColor: color, color }}
+          className={`btn px-3.5 pt-1.5 font-display text-[14px] ${side === 'buy' ? 'btn-blue' : 'btn-gold'}`}
           onClick={() => onSet(suggest)}
         >
-          SET
+          Set
         </button>
       ) : (
         <>
           <button className={btn} disabled={!canStep(value - STEP)} onClick={() => onSet(snap(value - STEP))} aria-label="Lower">
             −
           </button>
-          <span className="w-10 text-center font-mono text-[12px] font-bold text-ink">{value.toFixed(2)}</span>
+          <span className="w-10 text-center font-mono text-[13.5px] font-bold text-ink">{value.toFixed(2)}</span>
           <button className={btn} disabled={!canStep(value + STEP)} onClick={() => onSet(snap(value + STEP))} aria-label="Raise">
             +
           </button>
           <button
-            className="ml-1 rounded px-1 font-mono text-[12px] text-ink-dim"
+            className="ml-1 rounded px-1 font-mono text-[13.5px] text-ink-dim"
             onClick={() => onSet(null)}
             aria-label={`Cancel ${side} order`}
           >
@@ -156,7 +155,7 @@ function OrderRow({
 function LogLine({ r }: { r: TradeRecord }) {
   const win = r.profit >= 0;
   return (
-    <div className="flex items-baseline justify-between font-mono text-[10px]">
+    <div className="flex items-baseline justify-between font-mono text-[12px]">
       <span className="text-ink-dim">
         {r.kind === 'store' ? '▼ stored' : '▲ released'} {formatPower(r.watts)} @ {r.price.toFixed(2)}
         {r.byOrder && <span className="ml-1 text-ink-dim">· order</span>}
@@ -183,16 +182,16 @@ export function MarketPanel() {
   if (!m.unlocked) {
     const pct = Math.min(1, m.lifetimePower / m.unlockAt);
     return (
-      <div className="flex flex-col gap-2.5 px-4 py-3.5">
-        <Section title="THE MARKET">
-          <p className="mt-1 font-body text-[12px] leading-snug text-ink-dim">
+      <div className="flex flex-col gap-2.5 px-3 py-3.5">
+        <Section title="The Market">
+          <p className="mt-1 font-body text-[13.5px] leading-snug text-ink-dim">
             The market opens once the city has made {formatPower(m.unlockAt)}·s of power. Then demand starts to move,
             and you can store power while it&rsquo;s cheap and sell it when it isn&rsquo;t.
           </p>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full border border-line" aria-hidden>
-            <span className="block h-full" style={{ width: `${pct * 100}%`, background: 'var(--amber)' }} />
+          <div className="mt-2.5 bar" aria-hidden>
+            <span style={{ width: `${pct * 100}%` }} />
           </div>
-          <div className="mt-1 text-right font-mono text-[10px] text-ink-dim">
+          <div className="mt-1 text-right font-mono text-[12px] text-ink-dim">
             {formatPower(m.lifetimePower)} / {formatPower(m.unlockAt)}
           </div>
         </Section>
@@ -228,33 +227,30 @@ export function MarketPanel() {
   const chem = m.upgrades.chemistry;
 
   return (
-    <div className="flex flex-col gap-2.5 px-4 py-3.5">
-      <Section title="DEMAND" aside={<span className="font-mono text-[11px] font-bold text-volt">{m.price.toFixed(2)} CR/W</span>}>
-        <p className="mt-0.5 font-body text-[11px] italic leading-snug text-ink-dim">
+    <div className="flex flex-col gap-2.5 px-3 py-3.5">
+      <Section title="Demand" aside={<span className="font-mono text-[13px] font-bold text-volt">{m.price.toFixed(2)} CR/W</span>}>
+        <p className="mt-0.5 font-body text-[13px] leading-snug text-ink-dim">
           Demand rises and falls on its own. Store power while it&rsquo;s cheap; sell it back when it isn&rsquo;t.
         </p>
-        <div className="mt-2 rounded-lg border border-line" style={{ background: 'var(--bg-raised)' }}>
+        <div className="well mt-2 overflow-hidden">
           <IndexChart history={m.history} current={m.index} lines={lines} />
         </div>
       </Section>
 
       <Section
-        title="BATTERY"
+        title="Battery"
         aside={
-          <span className="font-mono text-[10px] text-ink">
+          <span className="font-mono text-[12px] text-ink">
             {formatPower(m.stored)} / {formatPower(m.capacity)}
           </span>
         }
       >
-        <div className="mt-1.5 h-2 overflow-hidden rounded-full border border-line" aria-hidden>
-          <span
-            className="block h-full transition-[width] duration-300"
-            style={{ width: `${fill * 100}%`, background: 'linear-gradient(90deg, var(--amber-dim), var(--amber))' }}
-          />
+        <div className="mt-1.5 bar" aria-hidden>
+          <span style={{ width: `${fill * 100}%` }} />
         </div>
 
         {holding && (
-          <div className="mt-2 flex items-baseline justify-between font-mono text-[10px]">
+          <div className="mt-2 flex items-baseline justify-between font-mono text-[12px]">
             <span className="text-ink-dim">
               bought at {m.avgPrice.toFixed(2)} · break-even {breakEven.toFixed(2)}
             </span>
@@ -271,12 +267,7 @@ export function MarketPanel() {
               key={a.label}
               role="radio"
               aria-checked={amount === a.f}
-              className="flex-1 rounded-md border py-1 font-mono text-[10px] font-semibold"
-              style={{
-                borderColor: amount === a.f ? 'var(--amber)' : 'var(--grid-line)',
-                background: amount === a.f ? 'var(--amber)' : 'transparent',
-                color: amount === a.f ? '#fff' : 'var(--text-dim)',
-              }}
+              className={`btn flex-1 pt-1 font-display text-[14px] ${amount === a.f ? 'btn-gold' : ''}`}
               onClick={() => setAmount(a.f)}
             >
               {a.label}
@@ -286,16 +277,14 @@ export function MarketPanel() {
 
         <div className="mt-2 flex gap-2">
           <button
-            className="flex-1 rounded-lg border py-2 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40"
-            style={{ borderColor: 'var(--cyan)', color: 'var(--cyan)' }}
+            className="btn btn-blue flex-1 pt-2.5 pb-3 font-display text-[17px]"
             disabled={!canCharge}
             onClick={(e) => (charge(amount) ? fx.store(atEvent(e)) : fx.deny())}
           >
-            ▼ STORE
+            ▼ Store
           </button>
           <button
-            className="flex-1 rounded-lg border py-2 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40"
-            style={{ borderColor: 'var(--amber)', color: 'var(--amber)' }}
+            className="btn btn-gold flex-1 pt-2.5 pb-3 font-display text-[17px]"
             disabled={!holding}
             onClick={(e) => {
               const r = release(amount);
@@ -304,11 +293,11 @@ export function MarketPanel() {
               fx.release(r.profit, atEvent(e), `${sign}${formatShort(Math.round(r.profit))} CR`);
             }}
           >
-            ▲ RELEASE
+            ▲ Release
           </button>
         </div>
 
-        <p className="mt-1.5 font-body text-[10px] leading-snug text-ink-dim">
+        <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-dim">
           {holding ? (
             <>
               Release whenever you like — there&rsquo;s no timer. Selling at a profit lights the Grid Surge (×1.5
@@ -325,8 +314,8 @@ export function MarketPanel() {
         </p>
       </Section>
 
-      <Section title="STANDING ORDERS" aside={<span className="font-mono text-[9px] text-ink-dim">WHILE YOU PLAY</span>}>
-        <p className="mt-0.5 font-body text-[10.5px] leading-snug text-ink-dim">
+      <Section title="Standing orders" aside={<span className="font-mono text-[11px] text-ink-dim">while you play</span>}>
+        <p className="mt-0.5 font-body text-[12.5px] leading-snug text-ink-dim">
           The cats trade for you at your prices. Each order fills once per visit to its price, and rests while
           you&rsquo;re away.
         </p>
@@ -339,13 +328,13 @@ export function MarketPanel() {
         />
         <OrderRow side="sell" value={m.sellAbove} suggest={sellSuggest} canStep={sellOk} onSet={(p) => setOrder('sell', p)} />
         {sellBelowCost && (
-          <p className="mt-1 text-right font-mono text-[9.5px]" style={{ color: 'var(--danger)' }}>
+          <p className="mt-1 text-right font-mono text-[11.5px]" style={{ color: 'var(--danger)' }}>
             below your break-even of {breakEven.toFixed(2)} — this order sells at a loss
           </p>
         )}
       </Section>
 
-      <Section title="UPGRADES">
+      <Section title="Upgrades">
         {(
           [
             {
@@ -364,19 +353,21 @@ export function MarketPanel() {
         ).map(({ kind, u, name, desc }) => (
           <div key={kind} className="mt-2 flex items-center gap-2">
             <div className="flex-1">
-              <div className="font-body text-[12px] font-semibold text-ink">
+              <div className="font-body text-[13.5px] font-semibold text-ink">
                 {name}{' '}
-                <span className="font-mono text-[10px] font-normal text-ink-dim">
+                <span className="font-mono text-[12px] font-normal text-ink-dim">
                   {u.level}/{u.max}
                 </span>
               </div>
-              <div className="font-body text-[10.5px] text-ink-dim">{desc}</div>
+              <div className="font-body text-[12.5px] text-ink-dim">{desc}</div>
             </div>
             <button
-              className="rounded-lg border px-2.5 py-1.5 font-mono text-[10.5px] font-semibold disabled:opacity-40"
-              style={{ borderColor: 'var(--amber)', color: 'var(--amber)' }}
+              className="btn btn-green shrink-0 px-3 pt-1.5 font-display text-[14px]"
               disabled={!u.affordable}
-              onClick={() => buyUpgrade(kind)}
+              onClick={(e) => {
+                buyUpgrade(kind);
+                fx.upgrade(atEvent(e));
+              }}
             >
               {u.maxed ? 'MAX' : `${formatShort(u.cost)} CR`}
             </button>
@@ -385,10 +376,10 @@ export function MarketPanel() {
       </Section>
 
       <Section
-        title="LEDGER"
+        title="Ledger"
         aside={
           m.trades > 0 ? (
-            <span className="font-mono text-[10px] text-ink-dim">
+            <span className="font-mono text-[12px] text-ink-dim">
               {m.wins}/{m.trades} won · net{' '}
               <span style={{ color: m.lifetimeProfit >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
                 {m.lifetimeProfit >= 0 ? '+' : ''}
@@ -399,7 +390,7 @@ export function MarketPanel() {
         }
       >
         {m.log.length === 0 ? (
-          <p className="mt-1 font-body text-[10.5px] italic text-ink-dim">No trades yet.</p>
+          <p className="mt-1 font-body text-[12.5px] text-ink-dim">No trades yet.</p>
         ) : (
           <div className="mt-1.5 flex flex-col gap-1">
             {[...m.log].reverse().map((r, i) => (
@@ -408,7 +399,7 @@ export function MarketPanel() {
           </div>
         )}
         {m.bestTrade > 0 && (
-          <div className="mt-1.5 font-mono text-[10px] text-ink-dim">best trade +{formatShort(Math.round(m.bestTrade))} CR</div>
+          <div className="mt-1.5 font-mono text-[12px] text-ink-dim">best trade +{formatShort(Math.round(m.bestTrade))} CR</div>
         )}
       </Section>
     </div>

@@ -1,4 +1,5 @@
 import { sfx, type Sfx } from './audio';
+import { burst, coins, confetti } from './fxlayer';
 import { nativePlugin, platformName } from '../platform/native';
 
 /**
@@ -40,10 +41,10 @@ const reduceMotion = () =>
  * state: dozens can be in flight during a buying spree, and none of them should
  * re-render the game.
  */
-function float(text: string, at: At | undefined, tone: 'volt' | 'ok' | 'danger' | 'current' = 'volt'): void {
+function float(text: string, at: At | undefined, tone: 'volt' | 'ok' | 'danger' | 'current' = 'volt', big = false): void {
   if (!at || typeof document === 'undefined') return;
   const el = document.createElement('div');
-  el.className = `fx-float fx-${tone}`;
+  el.className = `fx-float fx-${tone}${big ? ' fx-big' : ''}`;
   el.textContent = text;
   el.setAttribute('aria-hidden', 'true');
   el.style.left = `${at.x}px`;
@@ -68,6 +69,7 @@ export const fx = {
     lastBuy = now;
     play('buy', buyStep);
     impact('light');
+    if (at) burst(at.x, at.y, '#ffce2e', Math.min(16, 8 + buyStep));
     if (text) float(text, at, 'volt');
   },
   /** Tapped something that can't be afforded or done right now. */
@@ -75,14 +77,17 @@ export const fx = {
     play('deny');
     impact('soft');
   },
-  /** The altar fired. */
-  channel(peak: boolean) {
+  /** The altar fired: coins leave it for the Credits counter. */
+  channel(peak: boolean, at?: At, text?: string) {
+    if (at) coins(at.x, at.y, peak ? 22 : 12);
+    if (text) float(text, at, 'volt', true);
     play(peak ? 'peak' : 'channel');
     impact(peak ? 'heavy' : 'medium');
   },
   research(at?: At) {
     play('research');
     impact('medium');
+    if (at) burst(at.x, at.y, '#5fd6ff', 18, 1.3);
     float('Researched', at, 'current');
   },
   /** A Wonder stage finished (ambient — no tap position). */
@@ -91,6 +96,7 @@ export const fx = {
     success();
   },
   ascend() {
+    confetti();
     play('ascend');
     impact('heavy');
     window.setTimeout(success, 400);
@@ -98,12 +104,14 @@ export const fx = {
   store(at?: At) {
     play('store');
     impact('rigid');
+    if (at) burst(at.x, at.y, '#5fd6ff', 10);
     float('Stored', at, 'current');
   },
   /** A Market release; `profit` decides the sound and the colour. */
   release(profit: number, at?: At, text?: string) {
     play(profit > 0 ? 'profit' : 'release');
     impact(profit > 0 ? 'medium' : 'light');
+    if (at && profit > 0) coins(at.x, at.y, 14);
     if (text) float(text, at, profit >= 0 ? 'ok' : 'danger');
   },
   boop() {
@@ -114,7 +122,15 @@ export const fx = {
   claim(at?: At, text?: string) {
     play('claim');
     success();
+    if (at) coins(at.x, at.y, 14);
     if (text) float(text, at, 'volt');
+  },
+  /** An upgrade that isn't a power source: a lane, a gift, a boost. */
+  upgrade(at?: At, text?: string) {
+    play('claim');
+    impact('medium');
+    if (at) burst(at.x, at.y, '#6fe39a', 14);
+    if (text) float(text, at, 'ok');
   },
   /** A plain control (opening a panel). Sound only, and barely. */
   tap() {

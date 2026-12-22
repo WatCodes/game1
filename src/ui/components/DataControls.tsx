@@ -13,19 +13,19 @@ export function DataControls() {
   const [armReset, setArmReset] = useState(false);
   const backup = backupInfo();
 
-  const btn = 'rounded border border-line px-2.5 py-1.5 text-[11px] text-ink-dim transition-colors hover:bg-raised hover:text-ink';
+  const btn = 'btn px-2.5 pt-1.5 text-[13px]';
 
   return (
-    <div className="mt-2 rounded border border-line bg-panel/60 p-3">
-      <h3 className="text-[11px] uppercase tracking-widest text-ink-dim">Save data</h3>
+    <div className="card p-3">
+      <h3 className="font-display text-[17px]">Save data</h3>
       <textarea
-        className="mt-2 h-16 w-full rounded border border-line bg-bg p-2 font-mono text-[10px] text-ink"
+        className="mt-2 h-16 well w-full p-2 font-mono text-[12px] text-ink"
         placeholder="Paste a save string to import, or export to fill this box."
         value={field}
         onChange={(e) => setField(e.target.value)}
         aria-label="Save string"
       />
-      <div className="mt-1.5 flex gap-1.5">
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
         <button className={btn} onClick={() => setField(exportSaveString())}>
           Export
         </button>
@@ -49,7 +49,7 @@ export function DataControls() {
         <span className="flex-1" />
         {armReset ? (
           <>
-            <button className={`${btn} !border-danger !text-danger`} onClick={() => { hardReset(); setArmReset(false); }}>
+            <button className={`${btn} btn-terra`} onClick={() => { hardReset(); setArmReset(false); }}>
               Really reset
             </button>
             <button className={btn} onClick={() => setArmReset(false)}>

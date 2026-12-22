@@ -27,29 +27,29 @@ export function HelpPanel() {
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-3.5">
-      <p className="text-center font-body text-[11.5px] italic text-ink-dim">
+    <div className="flex flex-col gap-2.5 px-3 py-3.5">
+      <p className="text-center font-body text-[13px] text-ink-dim">
         Nothing here is a secret — it is all discoverable in play. This is just faster.
       </p>
 
       {HELP_SECTIONS.map((s) => {
         const isOpen = open === s.id;
         return (
-          <div key={s.id} className="rounded-xl border border-line bg-raised">
+          <div key={s.id} className="card">
             <button
               className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
               onClick={() => setOpen(isOpen ? null : s.id)}
               aria-expanded={isOpen}
             >
-              <span className="font-display text-[12.5px] font-semibold">{s.title}</span>
-              <span className="font-mono text-[11px] text-ink-dim" aria-hidden>
+              <span className="font-display text-[16px]">{s.title}</span>
+              <span className="font-mono text-[13px] text-ink-dim" aria-hidden>
                 {isOpen ? '−' : '+'}
               </span>
             </button>
             {isOpen && (
               <div className="flex flex-col gap-2 px-3.5 pb-3">
                 {s.body.map((p, i) => (
-                  <p key={i} className="font-body text-[11.5px] leading-relaxed text-ink-dim">
+                  <p key={i} className="font-body text-[13px] leading-relaxed text-ink-dim">
                     {p}
                   </p>
                 ))}
@@ -59,20 +59,20 @@ export function HelpPanel() {
         );
       })}
 
-      <h3 className="mt-2 font-display text-[11px] font-semibold text-ink-dim" style={{ letterSpacing: '.14em' }}>
+      <h3 className="mt-2 font-display text-[17px]">
         PRIVACY &amp; SUPPORT
       </h3>
       {DOCS.map((d) => {
         const isOpen = open === d.id;
         return (
-          <div key={d.id} className="rounded-xl border border-line bg-raised">
+          <div key={d.id} className="card">
             <button
               className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
               onClick={() => setOpen(isOpen ? null : d.id)}
               aria-expanded={isOpen}
             >
-              <span className="font-display text-[12.5px] font-semibold">{d.title}</span>
-              <span className="font-mono text-[11px] text-ink-dim" aria-hidden>
+              <span className="font-display text-[16px]">{d.title}</span>
+              <span className="font-mono text-[13px] text-ink-dim" aria-hidden>
                 {isOpen ? '−' : '+'}
               </span>
             </button>
@@ -87,7 +87,7 @@ export function HelpPanel() {
                   href={d.web}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono text-[10.5px] text-ink-dim underline"
+                  className="font-mono text-[12.5px] text-ink-dim underline"
                 >
                   Latest version online ↗
                 </a>
@@ -98,7 +98,7 @@ export function HelpPanel() {
       })}
       {privacyChoicesAvailable() && (
         <button
-          className="rounded-xl border border-line bg-raised px-3.5 py-2.5 text-left font-display text-[12.5px] font-semibold"
+          className="card px-3.5 py-2.5 text-left font-display text-[16px]"
           onClick={() => void openPrivacyChoices()}
         >
           Ad privacy choices

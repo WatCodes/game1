@@ -45,34 +45,36 @@ export function CurrencyCard({ id, anchor, onClose }: { id: CurrencyId; anchor: 
       {/* Tap anywhere else to close. */}
       <button className="fixed inset-0 z-[60] cursor-default" onClick={onClose} aria-label="Close" tabIndex={-1} />
       <div
-        className="fixed z-[61] rounded-xl border border-line px-3.5 py-3"
+        className="badge-in fixed z-[61] px-4 py-3.5"
         style={{
           top: anchor.top + 4,
           left: anchor.left + 12,
           width: anchor.width - 24,
-          background: 'var(--bg-panel)',
-          boxShadow: '0 12px 32px rgba(0,0,0,.22)',
+          background: 'var(--bg-raised)',
+          border: '2.5px solid var(--ink)',
+          borderRadius: 18,
+          boxShadow: '0 5px 0 var(--ink)',
         }}
         role="dialog"
         aria-label={card.title}
       >
         <div className="flex items-baseline justify-between">
-          <span className="font-display text-[12px] font-semibold" style={{ letterSpacing: '.08em' }}>
-            {card.title.toUpperCase()}
+          <span className="font-display text-[19px]">
+            {card.title}
           </span>
-          <button className="font-mono text-[13px] leading-none text-ink-dim hover:text-ink" onClick={onClose} aria-label="Close">
+          <button className="font-mono text-[14px] leading-none text-ink-dim hover:text-ink" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
-        <dl className="mt-2 grid grid-cols-[3.4rem_1fr] gap-x-2 gap-y-1.5 font-body text-[11.5px] leading-snug">
+        <dl className="mt-2 grid grid-cols-[4.2rem_1fr] gap-x-2 gap-y-1.5 font-body text-[13px] leading-snug">
           {card.lines.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="font-mono text-[9.5px] uppercase tracking-wider text-ink-dim">{k}</dt>
+              <dt className="font-mono text-[11.5px] text-ink-dim">{k}</dt>
               <dd>{v}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-2.5 border-t border-line pt-2 font-body text-[11px] italic text-ink-dim">{yours}</p>
+        <p className="mt-2.5 border-t border-line pt-2 font-body text-[13px] text-ink-dim">{yours}</p>
       </div>
     </>,
     document.body,

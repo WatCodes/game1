@@ -11,15 +11,14 @@ export function AscendPanel() {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <div className="flex flex-col gap-3 p-3">
-      <div className="rounded border border-ascend/40 bg-panel p-3">
-        <h2 className="text-base font-semibold text-ascend">Ascension</h2>
-        <p className="mt-1 text-xs leading-relaxed text-ink-dim">
+      <div className="card p-3.5">
+        <h2 className="font-display text-[20px] text-ascend">Ascension</h2>
+        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-dim">
           Reset your buildout and graduate to the <span className="text-ink">{ascendView.nextEra}</span> — powering{' '}
           <span className="text-ink">{ascendView.nextScale}</span>.
         </p>
 
-        <div className="mt-3 rounded bg-raised px-3 py-2 font-mono text-sm">
+        <div className="mt-3 well px-3 py-2 text-[15px]">
           <div className="flex justify-between">
             <span className="text-ink-dim">Projected gain</span>
             <span className="text-ascend">+{formatShort(ascendView.projected)} KP</span>
@@ -30,26 +29,26 @@ export function AscendPanel() {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] leading-relaxed">
-          <div className="rounded border border-line p-2">
-            <div className="font-semibold uppercase tracking-wide text-danger">Resets</div>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-[13px] leading-relaxed">
+          <div className="well p-2.5 text-ink-dim">
+            <div className="font-display text-[15px] text-danger">Resets</div>
             Power sources · stored power · run milestones · megaproject
           </div>
-          <div className="rounded border border-line p-2">
-            <div className="font-semibold uppercase tracking-wide text-ok">Keeps</div>
+          <div className="well p-2.5 text-ink-dim">
+            <div className="font-display text-[15px] text-ok">Keeps</div>
             Kardashev Points · all research · RP · Pantheon gifts
           </div>
         </div>
 
         {!ascendView.can ? (
-          <p className="mt-3 text-xs text-ink-dim">
+          <p className="mt-3 text-[13px] text-ink-dim">
             Blocked: complete the <span className="text-ink">{mega.name}</span> first (
             {Math.floor(mega.progress * 100)}% built).
           </p>
         ) : confirming ? (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
-              className="rounded border border-ascend bg-raised px-3 py-2 text-sm font-semibold text-ascend transition-colors hover:bg-ascend/10"
+              className="btn btn-violet sheen px-3 py-2.5 font-display text-[16px]"
               onClick={() => {
                 doAscend();
                 fx.ascend();
@@ -59,7 +58,7 @@ export function AscendPanel() {
               Confirm — Ascend
             </button>
             <button
-              className="rounded border border-line px-3 py-2 text-sm text-ink-dim transition-colors hover:bg-raised"
+              className="btn px-3 py-2.5 font-display text-[16px]"
               onClick={() => setConfirming(false)}
             >
               Not yet
@@ -67,13 +66,12 @@ export function AscendPanel() {
           </div>
         ) : (
           <button
-            className="ascend-ready mt-3 w-full rounded border border-ascend px-3 py-2 text-sm font-semibold text-ascend transition-colors hover:bg-ascend/10"
+            className="btn btn-violet sheen mt-3 w-full px-3 py-3 font-display text-[18px]"
             onClick={() => setConfirming(true)}
           >
             ⚡ Ascend — +{formatShort(ascendView.projected)} KP
           </button>
         )}
       </div>
-    </div>
   );
 }

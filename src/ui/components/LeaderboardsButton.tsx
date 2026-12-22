@@ -10,19 +10,18 @@ export function LeaderboardsButton() {
   if (!gameCenterAvailable()) return null;
 
   return (
-    <div className="rounded border border-line bg-panel/60 p-3">
+    <div className="card p-3">
       <button
-        className="w-full rounded-lg border py-2 font-mono text-[11px] font-semibold"
-        style={{ borderColor: 'var(--amber)', color: 'var(--amber)' }}
+        className="btn btn-gold w-full py-2 font-display text-[16px]"
         onClick={() => {
           setFailed(false);
           void showLeaderboards().then((ok) => setFailed(!ok));
         }}
       >
-        ◆ LEADERBOARDS
+        Leaderboards
       </button>
       {failed && (
-        <p className="mt-1.5 text-center font-body text-[10.5px] italic text-ink-dim">
+        <p className="mt-1.5 text-center font-body text-[12.5px] text-ink-dim">
           Game Center isn&rsquo;t signed in. Sign in under Settings → Game Center, then try again.
         </p>
       )}

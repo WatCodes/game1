@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort, formatUnit } from '../../engine/format';
 import { CONFIG } from '../../content/config';
+import { atEvent, fx } from '../feedback';
 
 // Plain-language effect per lane — shown on the button (no hover on mobile).
 const LANE_EFFECT: Record<string, string> = {
@@ -21,9 +22,12 @@ export function GridPanel() {
   const pps = useGame((s) => s.display.pps);
   const buyGridLane = useGame((s) => s.actions.buyGridLane);
   const [showHelp, setShowHelp] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
 
   const congested = grid.binding === 'transmission';
   const lossy = grid.lossFrac > CONFIG.GRID_LOSS_WARN_FRAC;
+  // Folded while healthy, so the buy buttons stay in reach; a problem opens it.
+  const open = unfolded || congested || lossy;
   const capPct = Math.min(100, (grid.generation / grid.cap) * 100);
 
   /**
@@ -45,20 +49,34 @@ export function GridPanel() {
   const fixes = (lane: 'v' | 'a' | 'r'): boolean =>
     (congested && (lane === 'v' || lane === 'a')) || (lossy && (lane === 'v' || lane === 'r'));
 
+  if (!open) {
+    return (
+      <button className="card flex w-full items-center gap-2.5 px-3 py-2 text-left" onClick={() => setUnfolded(true)} aria-expanded={false}>
+        <span className="font-display text-[16px]">Transmission</span>
+        <span className="bar bar-slim flex-1" aria-hidden>
+          <span style={{ width: `${capPct}%`, background: 'var(--ok)' }} />
+        </span>
+        <span className="text-[12.5px] font-extrabold text-ink-dim">
+          loss <span className="text-ok">{(grid.lossFrac * 100).toFixed(1)}%</span> ▸
+        </span>
+      </button>
+    );
+  }
+
   return (
-    <div className={`rounded border bg-panel px-3 py-2 ${congested ? 'border-volt-dim' : 'border-line'}`}>
+    <div className="card px-3 py-2.5">
       <div className="flex items-baseline justify-between">
-        <span className="text-[11px] uppercase tracking-widest text-ink-dim">
+        <span className="font-display text-[16px]">
           Transmission
           <button
-            className="ml-1.5 rounded-full border border-line px-1 text-[9px] text-ink-dim hover:text-ink"
+            className="btn ml-1.5 !rounded-full px-1.5 text-[12px]"
             onClick={() => setShowHelp((v) => !v)}
             aria-label="How transmission works"
           >
             ?
           </button>
         </span>
-        <span className="font-mono text-[11px]">
+        <span className="font-mono text-[13px]">
           <span className="text-current">{formatUnit(grid.volts, 'V')}</span>
           <span className="text-ink-dim"> · </span>
           <span className="text-current">{formatUnit(grid.amps, 'A')}</span>
@@ -68,7 +86,7 @@ export function GridPanel() {
       </div>
 
       {showHelp && (
-        <p className="mt-1.5 rounded bg-raised/60 px-2 py-1.5 text-[10px] leading-relaxed text-ink-dim">
+        <p className="mt-1.5 rounded bg-raised/60 px-2 py-1.5 text-[12px] leading-relaxed text-ink-dim">
           Your grid carries <span className="text-current">Volts × Amps</span>. Anything above that cap is stranded, and
           the lines waste a slice of the rest. A flagged lane below is the fix for whichever is hurting you now.
         </p>
@@ -76,9 +94,9 @@ export function GridPanel() {
 
       {/* load bar: generation vs carrying capacity */}
       <div className="milestone-strip mt-2" aria-hidden>
-        <span style={{ width: `${capPct}%`, background: congested ? 'var(--amber)' : undefined }} />
+        <span style={{ width: `${capPct}%`, background: congested ? 'var(--danger)' : 'var(--ok)' }} />
       </div>
-      <div className="mt-1 flex justify-between font-mono text-[10px]">
+      <div className="mt-1 flex justify-between font-mono text-[12px]">
         <span className="text-ink-dim">
           gen <span className="text-ink">{formatPower(grid.generation)}</span>/s → delivered{' '}
           <span className="text-volt">{formatPower(pps)}</span>/s
@@ -87,9 +105,9 @@ export function GridPanel() {
             output saw a healthy-looking cap reading and no reason to act. */}
         <span className={congested || lossy ? 'text-volt' : 'text-ink-dim'}>
           {congested
-            ? '⚠ GRID CONGESTED'
+            ? 'Lines are full'
             : lossy
-              ? '⚠ LOSING POWER IN THE LINES'
+              ? 'Losing power in the lines'
               : `cap ${formatPower(grid.cap)}/s`}
         </span>
       </div>
@@ -100,33 +118,18 @@ export function GridPanel() {
           return (
             <button
               key={l.lane}
-              className={`relative rounded border px-1.5 py-1 text-left font-mono text-[10px] leading-tight transition-colors ${
-                l.affordable
-                  ? urgent
-                    ? 'border-volt text-volt hover:bg-raised'
-                    : 'border-current-dim text-current hover:bg-raised'
-                  : urgent
-                    ? 'border-volt-dim text-ink-dim cursor-not-allowed'
-                    : 'border-line text-ink-dim cursor-not-allowed'
-              }`}
+              className={`btn px-2 pt-1.5 text-left text-[12.5px] leading-tight ${urgent ? 'btn-gold' : 'btn-blue'}`}
               disabled={!l.affordable}
-              onClick={() => buyGridLane(l.lane)}
+              onClick={(e) => {
+                buyGridLane(l.lane);
+                fx.upgrade(atEvent(e));
+              }}
             >
-              {/* Flagged even when unaffordable: "this is the one, save for it"
-                  is more useful than silence, and matches how the lab shows a
-                  project-critical node you cannot yet buy. */}
-              {urgent && (
-                <span
-                  className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
-                  style={{ background: 'var(--amber)' }}
-                  aria-hidden
-                />
-              )}
-              {l.name} <span className="text-ink-dim">L{l.level}</span>
+              {l.name} <span className="opacity-75">L{l.level}</span>
               <br />
-              <span className="text-[9px] text-ink-dim">{LANE_EFFECT[l.lane]}</span>
+              <span className="text-[11px]">{LANE_EFFECT[l.lane]}</span>
               <br />
-              <span className="text-ink-dim">
+              <span className="opacity-75">
                 {LANE_UNIT[l.lane]}↑ {formatShort(l.cost)} CR
               </span>
               {urgent && <span className="sr-only"> — recommended fix</span>}
@@ -134,6 +137,11 @@ export function GridPanel() {
           );
         })}
       </div>
+      {!congested && !lossy && (
+        <button className="mt-1 w-full py-1 text-center text-[12.5px] text-current" onClick={() => setUnfolded(false)} aria-expanded>
+          Fold away
+        </button>
+      )}
     </div>
   );
 }

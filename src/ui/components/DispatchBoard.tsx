@@ -34,7 +34,7 @@ export function DispatchBoard() {
   const grid = Math.max(0, 100 - sell - proj);
 
   return (
-    <div className={`rounded border bg-panel ${board.browned ? 'border-danger/50' : 'border-line'}`}>
+    <div className={"card overflow-hidden"}>
       {/* Summary strip — always visible, tap to expand */}
       <button
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
@@ -42,29 +42,29 @@ export function DispatchBoard() {
         aria-expanded={open}
         aria-controls="dispatch-board-body"
       >
-        <span className="flex items-center gap-1.5 font-mono text-[11px]">
-          <span className="text-ink-dim">⚡</span>
+        <span className="flex items-baseline gap-1.5 font-mono text-[13px]">
+          <span className="font-display text-[16px] text-ink">Dispatch</span>
           <span className="text-current">sell {sell}%</span>
           {proj > 0 && <span className="text-volt">· build {proj}%</span>}
           {board.browned ? (
-            <span className="font-semibold text-danger">· ⚠ BROWNOUT −{board.brownoutPct}%</span>
+            <span className="font-semibold text-danger">· Brownout −{board.brownoutPct}%</span>
           ) : (
             <span className="text-ink-dim">· {board.price.toFixed(2)} CR/W</span>
           )}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-[11px] text-volt">
+          <span className="font-mono text-[13px] text-volt">
             +{formatShort(Math.round(board.creditsPerSec))} CR/s
           </span>
-          <span className="text-[10px] text-ink-dim">{open ? '▾' : '▸'}</span>
+          <span className="text-[12px] text-ink-dim">{open ? '▾' : '▸'}</span>
         </span>
       </button>
 
       {open && (
-        <div id="dispatch-board-body" className="border-t border-line/60 px-3 pb-3 pt-2">
+        <div id="dispatch-board-body" className="border-t border-[var(--ink)] px-3 pb-3 pt-2">
           {/* stacked allocation bar */}
-          <div className="flex h-2.5 overflow-hidden rounded-full border border-line" aria-hidden>
-            <span className="bg-current transition-[width]" style={{ width: `${sell}%` }} />
+          <div className="well flex h-4 overflow-hidden !rounded-full" aria-hidden>
+            <span className="bg-current-dim transition-[width]" style={{ width: `${sell}%` }} />
             <span className="bg-volt transition-[width]" style={{ width: `${proj}%` }} />
             <span
               className={`transition-[width] ${board.browned ? 'bg-danger' : 'bg-ok'}`}
@@ -73,8 +73,8 @@ export function DispatchBoard() {
           </div>
 
           {/* Sell rail */}
-          <label className="mt-2.5 block font-mono text-[11px] text-ink-dim" htmlFor="sell-slider">
-            🏦 Sell {sell}% at <span className="text-volt">{board.price.toFixed(2)} CR/W</span>
+          <label className="mt-2.5 block font-mono text-[13px] text-ink-dim" htmlFor="sell-slider">
+            Sell {sell}% at <span className="text-volt">{board.price.toFixed(2)} CR/W</span>
           </label>
           <input
             id="sell-slider"
@@ -88,8 +88,8 @@ export function DispatchBoard() {
           />
 
           {/* Project rail */}
-          <label className="mt-2 block font-mono text-[11px] text-ink-dim" htmlFor="proj-slider">
-            🏗️ Project {proj}% to construction
+          <label className="mt-2 block font-mono text-[13px] text-ink-dim" htmlFor="proj-slider">
+            Build {proj}% into the Wonder
           </label>
           <input
             id="proj-slider"
@@ -105,16 +105,16 @@ export function DispatchBoard() {
           {/* Grid demand — only once that system exists */}
           {unlocks.gridDemand && (
             <div
-              className={`mt-2.5 rounded border px-2 py-1.5 font-mono text-[10px] ${
+              className={`mt-2.5 well px-2.5 py-1.5 text-[12px] ${
                 board.browned ? 'border-danger/50 text-danger' : 'border-line text-ink-dim'
               }`}
             >
-              🔌 Grid {formatPower(board.gridSupply)}/s · needs {formatPower(board.demand)}/s
-              {board.browned && <span className="ml-1 font-semibold">⚠ BROWNOUT −{board.brownoutPct}%</span>}
+              City {formatPower(board.gridSupply)}/s · needs {formatPower(board.demand)}/s
+              {board.browned && <span className="ml-1 font-semibold">Brownout −{board.brownoutPct}%</span>}
             </div>
           )}
 
-          <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">
+          <p className="mt-2 text-[12px] leading-relaxed text-ink-dim">
             {unlocks.gridDemand
               ? 'Sell too much and the price sags; starve the grid below demand and output browns out. The rest funds the megaproject.'
               : 'Sell power for Credits, or pour it into the megaproject. Sell too much at once and the price sags.'}

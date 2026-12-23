@@ -287,22 +287,17 @@ progression.
 - IAP is scaffolded as ids only. The purchase flow itself is not built — the
   usual choice is RevenueCat (`@revenuecat/purchases-capacitor`), which handles
   receipt validation and restore on both stores.
-- **App icons.** `npm run icons` regenerates `public/icon-192|512.png` and
-  `assets/icon.png` from `scripts/make-icons.mjs` (no image dependencies; it
-  encodes the PNGs itself).
-  Edit the geometry at the top of the script (head circle, ear triangles, bolt
-  polygon) rather than hand-editing PNGs, so every size stays in sync.
-- **Launch screen.** `assets/splash.png` and the iOS `Splash.imageset` are drawn
-  with the game's own art. With `npm run dev -- --port 5199` running:
+- **App icon and launch screen.** Both are drawn with the game's own art by
+  `scripts/make-icons.mjs`. With `npm run dev -- --port 5199` running:
 
   ```bash
-  node scripts/make-splash.mjs
+  npm run icons
   ```
 
-  It fills with `#16244a`, the same navy as `capacitor.config.ts`, so the launch
-  screen, the web view and the header are one colour. It also writes
-  `assets/icon-candidate.png`: Walter as an app icon, **not in use**. To adopt it,
-  copy it over `assets/icon.png` and the AppIcon set, and remember the App Store
-  icon only changes with a new version.
+  It writes every copy in use: `assets/`, `public/icon-192|512.png`, and the iOS
+  `AppIcon.appiconset` and `Splash.imageset`. The iOS icon is written without an
+  alpha channel, because App Store Connect rejects one that has it. The launch
+  screen fills with `#16244a`, the same navy as `capacitor.config.ts`. The icon on
+  the App Store page changes only when a new version ships.
 - ASO: title, subtitle, keywords, screenshots. Take screenshots on a fresh save
   so the **Athens** tier-0 world and the intro are what people see.

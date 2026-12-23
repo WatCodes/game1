@@ -388,16 +388,9 @@ ad behaviour.
 
 ### Icons and splash
 
-```bash
-npm run icons              # regenerates the PNG sources
-npx @capacitor/assets generate \
-  --iconBackgroundColor '#f3ead4' \
-  --splashBackgroundColor '#f3ead4'
-```
-
-**Use `#f3ead4`, not the `#04070e` in older notes.** That dark value predates the
-Marble & Gold redesign and would flash near-black on every launch — the same bug
-already fixed in the PWA manifest and `capacitor.config.ts`.
+With `npm run dev -- --port 5199` running, `npm run icons` redraws every icon and the
+launch screen in place. Details in `docs/NATIVE.md` §6. Don't run `@capacitor/assets`
+over the result.
 
 ### Guideline 4.2 "Minimum Functionality" — the main rejection risk
 

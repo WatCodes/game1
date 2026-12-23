@@ -1,129 +1,131 @@
-// Generate app icons as PNGs with no image dependencies —
-// a minimal PNG encoder over node:zlib.
+// The app icon and the launch screen, painted by the game's own cat rig so they
+// can never drift from what the player sees next. Needs the dev server:
 //
-// The mark: a cat-head silhouette in voltage amber with the lightning bolt
-// punched through it in cyan. Two shapes only, both brand colours, so it still
-// reads at 32px where anything fussier turns to mush.
-//
+//   npm run dev -- --port 5199
 //   npm run icons
-//
-// assets/icon.png is the source @capacitor/assets expands into every native
-// size — see docs/NATIVE.md.
-import { deflateSync } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
+import { crc32, deflateSync } from 'node:zlib';
+import { chromium } from 'playwright';
 
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function chunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([len, body, crc]);
-}
-
-function png(size, pixel) {
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0; // filter: none
-    for (let x = 0; x < size; x++) {
-      const [r, g, b, a] = pixel((x + 0.5) / size, (y + 0.5) / size);
-      raw.set([r, g, b, a], y * (size * 4 + 1) + 1 + x * 4);
+const root = new URL('../', import.meta.url);
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.goto(process.argv[2] ?? 'http://localhost:5199/');
+const art = await page.evaluate(`(async () => {
+  const C = await import('/src/ui/world/cat.ts');
+  const I = await import('/src/ui/world/ink.ts');
+  await document.fonts.load('80px "Bagel Fat One"');
+  const make = (n, paint) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    paint(c.getContext('2d', { alpha: false }), n);
+    return c;
+  };
+  const rays = (x, cx, cy, n, len, color) => {
+    x.save();
+    x.translate(cx, cy);
+    x.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      x.rotate((Math.PI * 2) / n);
+      I.poly(x, [0, 0, -len * 0.115, -len, len * 0.115, -len]);
+      x.fill();
     }
+    x.restore();
+  };
+  // A phone shows only the middle 1260px or so of this square.
+  const splash = make(2732, (x, n) => {
+    x.fillStyle = '#16244a';
+    x.fillRect(0, 0, n, n);
+    rays(x, n / 2, 1270, 14, 2200, '#1a2a55');
+    x.save();
+    x.translate(n / 2, 1400);
+    x.scale(6.4, 6.4);
+    x.save();
+    x.translate(0, 9);
+    x.rotate(1.02);
+    I.boltPath(x, 1.25);
+    I.ink(x, '#ffce2e', 3);
+    x.restore();
+    C.catFront(x, C.WALTER_FUR, { t: 1.2 });
+    x.restore();
+    x.textAlign = 'center';
+    x.lineJoin = 'round';
+    x.font = '190px "Bagel Fat One"';
+    for (const [t, y] of [['Electric', 1690], ['Cats', 1870]]) {
+      x.lineWidth = 44;
+      x.strokeStyle = '#0c1530';
+      x.strokeText(t, n / 2, y);
+      x.fillStyle = '#ffce2e';
+      x.fillText(t, n / 2, y);
+    }
+  });
+  const icon = (size) => make(size, (x) => {
+    const n = 1024;
+    x.scale(size / n, size / n);
+    const g = x.createLinearGradient(0, 0, 0, n);
+    g.addColorStop(0, '#2f7fe0');
+    g.addColorStop(1, '#6fd0f5');
+    x.fillStyle = g;
+    x.fillRect(0, 0, n, n);
+    rays(x, n / 2, 560, 14, 1100, 'rgba(255,255,255,.13)');
+    x.save();
+    x.translate(700, 430);
+    x.rotate(0.12);
+    x.scale(11, 11);
+    I.boltPath(x, 1.1);
+    I.ink(x, '#ffce2e', 2.4);
+    x.restore();
+    x.translate(430, 1130);
+    x.scale(13.2, 13.2);
+    C.catFront(x, C.WALTER_FUR, { t: 1.2, side: -1 });
+  });
+  const png = (c) => c.toDataURL('image/png').split(',')[1];
+  // The big icon leaves as raw pixels: see rgbPng.
+  const raw = icon(1024).getContext('2d').getImageData(0, 0, 1024, 1024).data;
+  let bytes = '';
+  for (let i = 0; i < raw.length; i += 32768) bytes += String.fromCharCode(...raw.subarray(i, i + 32768));
+  return { splash: png(splash), icon1024: btoa(bytes), icon512: png(icon(512)), icon192: png(icon(192)) };
+})()`);
+await browser.close();
+
+/**
+ * A PNG with no alpha channel. App Store Connect rejects an icon that has one,
+ * even fully opaque, and a browser canvas always writes one.
+ */
+function rgbPng(rgba, size) {
+  const rows = Buffer.alloc(size * (size * 3 + 1)); // each row leads with a 0: no filter
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) rgba.copy(rows, y * (size * 3 + 1) + 1 + x * 3, (y * size + x) * 4, (y * size + x) * 4 + 3);
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(size, 0);
+  head.writeUInt32BE(size, 4);
+  head.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** Even-odd point-in-polygon. */
-function inPoly(poly, x, y) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
+const save = (path, data) => {
+  writeFileSync(new URL(path, root), data);
+  console.log(`${path} (${data.length} bytes)`);
+};
+const xcassets = 'ios/App/App/Assets.xcassets';
+
+const icon = rgbPng(Buffer.from(art.icon1024, 'base64'), 1024);
+save('assets/icon.png', icon);
+save(`${xcassets}/AppIcon.appiconset/AppIcon-512@2x.png`, icon);
+save('public/icon-512.png', Buffer.from(art.icon512, 'base64'));
+save('public/icon-192.png', Buffer.from(art.icon192, 'base64'));
+
+const splash = Buffer.from(art.splash, 'base64');
+save('assets/splash.png', splash);
+for (const scale of [1, 2, 3]) {
+  for (const tail of ['', '-dark']) save(`${xcassets}/Splash.imageset/Default@${scale}x~universal~anyany${tail}.png`, splash);
 }
-
-// --- the mark, in unit coordinates -----------------------------------------
-const HEAD = { cx: 0.5, cy: 0.6, r: 0.28 };
-// Ear bases overlap the skull so the three shapes merge into one silhouette.
-// Kept short and near-upright: taller, more outward-leaning triangles read as
-// fox or devil horns rather than cat, and they push the mark out of the
-// maskable safe zone.
-// Both base corners must sit INSIDE the skull circle or they poke out as
-// little burrs at large sizes. At y=0.42 the circle spans x 0.286..0.714.
-const EAR_L = [[0.315, 0.42], [0.345, 0.17], [0.55, 0.45]];
-const EAR_R = [[0.685, 0.42], [0.655, 0.17], [0.45, 0.45]];
-// The original bolt, rescaled to sit inside the head.
-const BOLT = [
-  [0.539, 0.44], [0.36, 0.64], [0.472, 0.64], [0.438, 0.8], [0.64, 0.587], [0.517, 0.587],
-];
-
-// Marble & Gold. These were the pre-redesign dark values (navy #0a101c, neon
-// amber #fbbf24, electric cyan #22d3ee) — a dark tile with a neon cat opening
-// into a warm parchment game.
-//
-// Composition note: the bolt is punched OUT of the fur, so its contrast is
-// against FUR, not BG. A gold bolt on gold fur would vanish at 40px, which is
-// why the cat is the courtyard's dark tabby and the bolt is the lit pale gold.
-// A light tile also stands out on a home screen where nearly every other game
-// icon is dark.
-const BG = [243, 234, 212, 255]; // --bg, parchment
-const FUR = [84, 73, 61, 255]; // the courtyard tabby (DEFAULT_CATS[0].body)
-const BOLT_COLOR = [244, 201, 93, 255]; // lit gold, between --amber and --gold-lit
-
-function inHead(x, y) {
-  const dx = x - HEAD.cx;
-  const dy = y - HEAD.cy;
-  return dx * dx + dy * dy <= HEAD.r * HEAD.r || inPoly(EAR_L, x, y) || inPoly(EAR_R, x, y);
-}
-
-/** Colour at unit coords, or null where the mark isn't drawn. */
-function mark(x, y) {
-  if (!inHead(x, y)) return null;
-  return inPoly(BOLT, x, y) ? BOLT_COLOR : FUR;
-}
-
-// public/ is served and precached by the service worker, so only the sizes the
-// PWA actually uses go there. The big native sources live in assets/, which is
-// both out of the web bundle and where @capacitor/assets looks by convention.
-const web = new URL('../public/', import.meta.url);
-const native = new URL('../assets/', import.meta.url);
-mkdirSync(web, { recursive: true });
-mkdirSync(native, { recursive: true });
-
-const icon = (size) => png(size, (x, y) => mark(x, y) ?? BG);
-
-for (const size of [192, 512]) {
-  const buf = icon(size);
-  writeFileSync(new URL(`icon-${size}.png`, web), buf);
-  console.log(`public/icon-${size}.png (${buf.length} bytes)`);
-}
-
-// Native sources: @capacitor/assets expands these into every platform size.
-const icon1024 = icon(1024);
-writeFileSync(new URL('icon.png', native), icon1024);
-console.log(`assets/icon.png (${icon1024.length} bytes)`);
-
-// The launch screen is drawn with the game's own art: scripts/make-splash.mjs.

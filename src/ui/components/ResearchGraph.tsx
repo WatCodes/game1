@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort, formatTime } from '../../engine/format';
 import { DEFAULT_CONFIG as BASE_CONFIG, reconcile, settle, step, type SimEdge, type SimNode } from '../graph/simulation';
+import { getTier } from '../../content/tiers';
 import { atEvent, fx } from '../feedback';
 import { FURS, type Fur } from '../world/cat';
 import { hash } from '../world/ink';
@@ -346,6 +347,7 @@ export function ResearchGraph() {
     [applyViewport, clientToViewBox, clientToWorld, writeDomFromSim],
   );
 
+  const openedAt = useRef(0);
   const onPointerUp = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
     const p = pointersRef.current.get(e.pointerId);
     if (!p) return;
@@ -354,6 +356,7 @@ export function ResearchGraph() {
     if (!p.moved) {
       // Tap.
       setSelectedId(p.target === 'node' ? p.nodeId ?? null : null);
+      openedAt.current = performance.now();
     } else if (p.target === 'node' && p.nodeId) {
       // Un-pin so physics reclaims the node.
       const node = simRef.current.find((n) => n.id === p.nodeId);
@@ -454,7 +457,7 @@ export function ResearchGraph() {
           onPointerCancel={onPointerUp}
           onWheel={onWheel}
           role="application"
-          aria-label="Research graph — pan to move, tap a node for details"
+          aria-label="Research graph. Drag to move, tap a node for details"
         >
           <g ref={worldGroupRef}>
             {/* Edges first so nodes sit on top */}
@@ -567,7 +570,7 @@ export function ResearchGraph() {
                   {selected.purchased && '✓ '}
                   {selected.name}
                 </span>
-                <span className="font-mono text-[13px] text-ink-dim">T{selected.tier}</span>
+                <span className="shrink-0 text-[12px] font-extrabold text-ink-dim">{getTier(selected.tier).era}</span>
               </div>
               <p className="mt-1 text-[14px] leading-snug text-ink-dim">{selected.desc}</p>
               {selected.projectCritical && (
@@ -583,9 +586,15 @@ export function ResearchGraph() {
                 <button
                   className="btn btn-gold mt-2.5 w-full pt-2.5 pb-3 font-display text-[17px]"
                   disabled={!selected.affordable}
-                  onClick={(e) => (buyResearchNode(selected.id) ? fx.research(atEvent(e)) : fx.deny())}
+                  onClick={(e) => {
+                    // The card can open right under the finger that opened it, and
+                    // that same tap's click would then land here and spend the RP.
+                    if (performance.now() - openedAt.current < 350) return;
+                    if (buyResearchNode(selected.id)) fx.research(atEvent(e));
+                    else fx.deny();
+                  }}
                 >
-                  Research — {formatShort(selected.cost)} RP
+                  Research for {formatShort(selected.cost)} RP
                 </button>
               )}
               <button

@@ -49,8 +49,9 @@ button,
   font-weight: 800;
 }
 
-/* Keyboard focus: a visible ring, only for keyboard/AT users. */
-:focus-visible {
+/* Keyboard focus: a visible ring, only once a key has been pressed (App.tsx). */
+:focus { outline: none; }
+.keys :focus-visible {
   outline: 3px solid var(--cyan);
   outline-offset: 2px;
   border-radius: 8px;
@@ -322,6 +323,8 @@ input[type='range']::-moz-range-thumb { width: 23px; height: 23px; background: v
   color: var(--text);
   animation: fade-in 300ms ease-out;
 }
+/* Short phones: the card's picture gives way so its button stays on screen. */
+@media (max-height: 700px) { .news-hero { display: none; } }
 .cine-item { animation: cine-pop 640ms var(--spring) both; }
 @keyframes cine-pop {
   from { opacity: 0; transform: translateY(26px) scale(0.72); }

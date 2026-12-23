@@ -299,6 +299,8 @@ export interface Toast {
   id: number;
   kind: 'milestone' | 'research' | 'stage' | 'ascend' | 'info' | 'error';
   text: string;
+  /** The second, quieter line. */
+  detail?: string;
 }
 
 function questView(s: GameState): DisplaySnapshot['quest'] {
@@ -682,19 +684,19 @@ let warnedSaveFailure = false;
  */
 let adInFlight = false;
 
-const pushToast = (kind: Toast['kind'], text: string) =>
-  useGame.setState((st) => ({ toasts: [...st.toasts.slice(-4), { id: ++toastSeq, kind, text }] }));
+const pushToast = (kind: Toast['kind'], text: string, detail?: string) =>
+  useGame.setState((st) => ({ toasts: [...st.toasts.slice(-4), { id: ++toastSeq, kind, text, detail }] }));
 
 /**
  * One wording for every release, tapped or filled by an order. The loss is
  * reported as plainly as the gain — selling low is a real outcome of a real
  * decision, and hiding it would make the Market feel rigged.
  */
-function releaseToast(watts: Num, price: number, profit: Num, surge: number, byOrder = false): string {
+function releaseToast(watts: Num, price: number, profit: Num, surge: number, byOrder = false): [string, string] {
   const sign = profit >= 0 ? '+' : '';
-  const who = byOrder ? 'Sell order filled: ' : 'Released ';
+  const who = byOrder ? 'Sell order filled' : profit >= 0 ? 'Sold at a profit' : 'Sold at a loss';
   const lit = surge >= 1 ? ` · Surge +${formatTime(surge)}` : '';
-  return `${who}${formatPower(watts)} at ${price.toFixed(2)} CR/W — ${sign}${formatShort(Math.round(profit))} CR${lit}`;
+  return [`${who}: ${sign}${formatShort(Math.round(profit))} CR`, `${formatPower(watts)} at ${price.toFixed(2)} CR/W${lit}`];
 }
 
 /**
@@ -705,8 +707,8 @@ function releaseToast(watts: Num, price: number, profit: Num, surge: number, byO
 function countFinishedAd(result: RewardResult): void {
   if (result !== 'rewarded') return;
   const reached = recordFinishedAd(game);
-  if (reached === 1) pushToast('ascend', `🏛 Patron's gift unlocked — Credits ×${CONFIG.PATRON_MULT} forever`);
-  if (reached === 2) pushToast('ascend', `🏛 Patron's second gift — Research ×${CONFIG.PATRON_MULT} forever`);
+  if (reached === 1) pushToast('ascend', 'The Patron’s gift', `Credits ×${CONFIG.PATRON_MULT}, forever`);
+  if (reached === 2) pushToast('ascend', 'The Patron’s second gift', `Research ×${CONFIG.PATRON_MULT}, forever`);
   saveToStorage(game);
 }
 
@@ -716,37 +718,37 @@ const boostToast = (kind: AdOfferKind) =>
 /** Ambient toasts fire on state transitions, whether from a buy or a tick. */
 function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   if (next.globalMilestones > prev.globalMilestones && prev.runPower > 0) {
-    pushToast('milestone', `Grid milestone — global output ×${CONFIG.GLOBAL_MILESTONE_MULT}`);
+    pushToast('milestone', `Everything ×${CONFIG.GLOBAL_MILESTONE_MULT}`, 'You passed a power milestone');
   }
   for (const src of next.sources) {
     const old = prev.sources.find((p) => p.id === src.id);
     if (old && src.milestoneMult > old.milestoneMult) {
       fx.levelUp();
-      pushToast('milestone', `${src.name} ×2 — ${src.owned} owned`);
+      pushToast('milestone', `${src.name} ×2`, `${src.owned} owned`);
     }
   }
   const prevStages = prev.mega.stages.filter((st) => st.complete).length;
   const nextStages = next.mega.stages.filter((st) => st.complete).length;
   if (nextStages > prevStages && prev.mega.name === next.mega.name) {
     fx.stage();
-    pushToast('stage', `Stage complete: ${next.mega.stages[nextStages - 1].label}`);
+    pushToast('stage', next.mega.stages[nextStages - 1].label, `${next.mega.name}, stage ${nextStages} of ${next.mega.stages.length}`);
   }
   if (next.mega.complete && !prev.mega.complete && prev.mega.name === next.mega.name) {
-    pushToast('ascend', `${next.mega.name} complete — Ascension available`);
+    pushToast('ascend', `${next.mega.name} stands`, 'You can ascend whenever you’re ready');
   }
   // Progressive disclosure: announce each system as it comes online, so it
   // never just silently appears on screen.
   if (next.unlocks.board && !prev.unlocks.board) {
-    pushToast('milestone', '⚡ Dispatch Board online — tap it to choose: sell for CR, or build the project');
+    pushToast('milestone', 'Dispatch Board open', 'Sell your power, or send it to the Wonder');
   }
   if (next.unlocks.gridDemand && !prev.unlocks.gridDemand) {
-    pushToast('milestone', `🔌 The grid now needs ${Math.round(CONFIG.DEMAND_FRACTION * 100)}% of your output — starve it and you brown out`);
+    pushToast('milestone', 'The city is plugged in', `It needs ${Math.round(CONFIG.DEMAND_FRACTION * 100)}% of your power, or it browns out`);
   }
   if (next.unlocks.transmission && !prev.unlocks.transmission) {
-    pushToast('milestone', '🔧 Transmission online — your lines can only carry so much power');
+    pushToast('milestone', 'Transmission open', 'Your lines can only carry so much power');
   }
   if (next.dispatch.peakActive && !prev.dispatch.peakActive) {
-    pushToast('info', `⚡ PEAK DEMAND — dispatch pays ×${CONFIG.PEAK_MULT} for ${CONFIG.PEAK_DURATION_SECONDS}s`);
+    pushToast('info', 'Peak demand!', `The altar pays ×${CONFIG.PEAK_MULT} for ${CONFIG.PEAK_DURATION_SECONDS} seconds`);
   }
   // Standing orders fill inside the tick, so the toast comes from here. Read
   // from the log: the newest entries since the count moved are the fills.
@@ -754,16 +756,22 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   if (fills > 0) {
     for (const r of next.market.log.filter((x) => x.byOrder).slice(-fills)) {
       if (r.kind === 'store') {
-        pushToast('info', `Buy order filled: stored ${formatPower(r.watts)} at ${r.price.toFixed(2)} CR/W`);
+        pushToast('info', 'Buy order filled', `Stored ${formatPower(r.watts)} at ${r.price.toFixed(2)} CR/W`);
       } else {
-        pushToast(r.profit >= 0 ? 'milestone' : 'info', releaseToast(r.watts, r.price, r.profit, 0, true));
+        pushToast(r.profit >= 0 ? 'milestone' : 'info', ...releaseToast(r.watts, r.price, r.profit, 0, true));
       }
     }
   }
-  for (const a of next.achievements) {
-    if (a.earned && !prev.achievements.find((p) => p.id === a.id)?.earned) {
+  const fresh = next.achievements.filter((a) => a.earned && !prev.achievements.find((p) => p.id === a.id)?.earned);
+  const bonus = Math.round(fresh.length * CONFIG.ACHIEVEMENT_BONUS * 100);
+  if (fresh.length > 2) {
+    // An update that adds Records can hand a long-time player a dozen at once.
+    const hats = fresh.filter((a) => WARDROBE.some((h) => h.record === a.id)).length;
+    pushToast('ascend', `${fresh.length} new Records`, `Output +${bonus}%${hats ? `, and ${hats === 1 ? 'a hat' : `${hats} hats`} for Walter` : ''}`);
+  } else {
+    for (const a of fresh) {
       const hat = WARDROBE.find((h) => h.record === a.id);
-      pushToast('ascend', `Record: ${a.name} — output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%${hat ? `, and a ${hat.name} for Walter` : ''}`);
+      pushToast('ascend', `Record: ${a.name}`, `Output +${Math.round(CONFIG.ACHIEVEMENT_BONUS * 100)}%${hat ? `, and a hat for Walter` : ''}`);
     }
   }
 }
@@ -772,8 +780,10 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
 export function publishDisplay(): void {
   const prev = useGame.getState().display;
   const completed = advanceQuests(game);
-  for (const { quest, credits } of completed) {
-    pushToast('milestone', `✓ ${quest.text} — +${formatShort(credits)} CR`);
+  if (completed.length > 2) {
+    pushToast('milestone', `${completed.length} quests done`, `+${formatShort(completed.reduce((n, c) => n + c.credits, 0))} CR`);
+  } else {
+    for (const { quest, credits } of completed) pushToast('milestone', 'Quest done', `${quest.text} · +${formatShort(credits)} CR`);
   }
   if (completed.length) saveToStorage(game);
   const next = buildDisplay(game);
@@ -809,9 +819,7 @@ export const useGame = create<GameStore>((set) => {
         }
       },
       buyResearchNode: (id) => {
-        const node = game.research[id];
-        if (!buyResearch(game, id)) return false;
-        pushToast('research', `Research complete: ${node.name}`);
+        if (!buyResearch(game, id)) return false; // the Lab card says so itself
         saveToStorage(game);
         refresh();
         return true;
@@ -819,7 +827,7 @@ export const useGame = create<GameStore>((set) => {
       buyPantheonGift: (id) => {
         const g = GIFT_BY_ID[id];
         if (!g || !buyGift(game, id)) return false;
-        pushToast('milestone', `${g.god}'s gift: ${g.name} — level ${giftLevel(game, id)}`);
+        pushToast('milestone', `${g.god}’s gift`, `${g.name}, level ${giftLevel(game, id)}`);
         saveToStorage(game);
         refresh();
         return true;
@@ -834,7 +842,7 @@ export const useGame = create<GameStore>((set) => {
       authorizeNextStage: () => {
         const stage = game.megaproject.stages[game.megaproject.stagesAuthorized];
         if (authorizeStage(game)) {
-          pushToast('stage', `Stage authorized: ${stage.label}`);
+          pushToast('stage', 'Next stage open', stage.label);
           saveToStorage(game);
           refresh();
         }
@@ -851,7 +859,7 @@ export const useGame = create<GameStore>((set) => {
         const r = releaseReserve(game, game.reserve.stored * f);
         if (!r) return null;
         // 'info' (silent): the tap already played its own sound via ui/feedback.
-        pushToast('info', releaseToast(r.watts, r.price, r.profit, r.surge));
+        pushToast('info', ...releaseToast(r.watts, r.price, r.profit, r.surge));
         saveToStorage(game);
         refresh();
         return r;
@@ -866,7 +874,7 @@ export const useGame = create<GameStore>((set) => {
       },
       buyMarketUpgrade: (kind) => {
         if (buyDeskUpgrade(game, kind)) {
-          pushToast('info', kind === 'cells' ? 'Battery enlarged' : 'Battery chemistry improved — less lost per round trip');
+          pushToast('info', kind === 'cells' ? 'Bigger battery' : 'Better chemistry', kind === 'cells' ? 'It holds more power' : 'Less is lost on each round trip');
           saveToStorage(game);
           refresh();
         }
@@ -892,7 +900,7 @@ export const useGame = create<GameStore>((set) => {
         if (result) {
           dispatchCount += 1;
           // The courtyard shows the amount itself; only a peak needs saying.
-          if (result.peak) pushToast('milestone', `Peak demand! ×${CONFIG.PEAK_MULT}`);
+          if (result.peak) pushToast('milestone', `Peak bolt! ×${CONFIG.PEAK_MULT}`);
           refresh();
         }
         return result;
@@ -936,7 +944,7 @@ export const useGame = create<GameStore>((set) => {
       claimDailyReward: () => {
         const reward = claimDaily(game, Date.now());
         if (reward > 0) {
-          pushToast('info', `Daily reward: +${reward} CR — streak ${game.daily.streak}`);
+          pushToast('info', `Tribute: +${reward} CR`, `${game.daily.streak} day streak`);
           saveToStorage(game);
           refresh();
         }
@@ -947,8 +955,8 @@ export const useGame = create<GameStore>((set) => {
           kind === 'power' ? buyPowerBoost(game) : kind === 'rp' ? buyRpBoost(game) : buyDispatchRecharge(game);
         if (bought) {
           const label =
-            kind === 'power' ? '×2 power for 15 min' : kind === 'rp' ? '×2 research for 15 min' : 'dispatch recharged';
-          pushToast('info', `Boost active: ${label}`);
+            kind === 'power' ? '×2 power for 15 minutes' : kind === 'rp' ? '×2 research for 15 minutes' : 'The altar is full';
+          pushToast('info', 'Boost on', label);
           saveToStorage(game);
           refresh();
         }
@@ -976,7 +984,8 @@ export const useGame = create<GameStore>((set) => {
           if (summary.creditsGained >= 1) {
             pushToast(
               'info',
-              `Away ${formatTime(summary.seconds)} — +${formatShort(Math.floor(summary.creditsGained))} CR`,
+              `+${formatShort(Math.floor(summary.creditsGained))} CR`,
+              `Earned while you were away ${formatTime(summary.seconds)}`,
             );
           }
           return;
@@ -988,7 +997,7 @@ export const useGame = create<GameStore>((set) => {
       reportSaveFailure: () => {
         if (warnedSaveFailure) return;
         warnedSaveFailure = true;
-        pushToast('error', '⚠ Progress can’t be saved on this device right now. Export your save from ASCEND → Data to keep it.');
+        pushToast('error', 'Your progress isn’t saving', 'This phone won’t let the game save. Copy your save from Ascend, under Save data.');
       },
       dismissOffline: () => set({ offline: null }),
       // "Watch an ad for ×2": grant the away CR a second time. On native this

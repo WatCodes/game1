@@ -193,3 +193,51 @@ export function paintStorm(ctx: C2D, w: number, top: number, k: number, t: numbe
   }
   ctx.restore();
 }
+
+/** Launch window open: a rocket leaves the pad behind the terrace. `s` is seconds since lift-off. */
+export function paintRocket(ctx: C2D, x: number, hz: number, s: number) {
+  const up = Math.pow(Math.max(0, s - 0.5), 2.1) * 15;
+  for (let i = 0; i < 9; i++) { // the cloud it leaves
+    const p = Math.min(1, s / 1.6 + i * 0.05);
+    ctx.globalAlpha = Math.max(0, 1 - s / 4);
+    ell(ctx, x + (hash(i) - 0.5) * 74 * p, hz + 2 - hash(i + 4) * 12, 8 + hash(i + 8) * 9 * p);
+    ctx.fillStyle = i % 2 ? '#ffffff' : '#dbe8ff';
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(x + Math.sin(s * 40) * 0.7, hz - 4 - up);
+  const l = 16 + Math.sin(s * 50) * 5;
+  for (const [k, c] of [[1, '#ff7a2e'], [0.55, '#ffe58a']] as const) {
+    poly(ctx, [-6 * k, 0, 0, l * k + 4, 6 * k, 0]);
+    ink(ctx, c, k === 1 ? 2.2 : 0);
+  }
+  for (const f of [-1, 1]) {
+    poly(ctx, [f * 7, -12, f * 15, 3, f * 5, 0]);
+    ink(ctx, '#ff8a3d', 2.4);
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, -46);
+  ctx.bezierCurveTo(12, -32, 9, -8, 7, 0);
+  ctx.lineTo(-7, 0);
+  ctx.bezierCurveTo(-9, -8, -12, -32, 0, -46);
+  ink(ctx, '#f3f7ff', 2.6);
+  ell(ctx, 0, -25, 4.4);
+  ink(ctx, '#64c8ff', 2.2);
+  ctx.restore();
+}
+
+/** The accretion disk, running hot. */
+export function paintHeat(ctx: C2D, x: number, y: number, heat: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  for (let i = 0; i < 10; i++) {
+    ctx.rotate(TAU / 10);
+    const l = 46 + heat * (16 + Math.sin(t * 9 + i * 2.3) * 9);
+    poly(ctx, [-4 - heat * 3, -36, Math.sin(t * 5 + i) * 4, -l, 4 + heat * 3, -36]);
+    ctx.fillStyle = i % 2 ? '#ffce2e' : '#ff7a2e';
+    ctx.globalAlpha = heat * 0.85;
+    ctx.fill();
+  }
+  ctx.restore();
+}

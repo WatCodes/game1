@@ -2,7 +2,7 @@ import { AGE_TOTAL, ageFor, GROUND_MARGIN, paintGround, type Age } from './ages'
 import { catFront, catLoaf, catRun, FURS, WALTER_FUR, type Face, type Fur } from './cat';
 import type { HatId } from './hats';
 import { clamp, ell, hash, ink, INK, lerp, lightningPath, poly, rand, Spring, strokePts, TAU, type C2D } from './ink';
-import { paintAir, paintBowl, paintCatTree, paintLamp, paintSpark, paintStorm } from './props';
+import { paintAir, paintBowl, paintCatTree, paintHeat, paintLamp, paintRocket, paintSpark, paintStorm } from './props';
 import { furFor } from './roster';
 import { paintAltar, paintPlot, paintStationBase, paintStationTop, stationArt, stationLevel, stationRise } from './stations';
 import { paintBuilders, paintWonder } from './wonders';
@@ -22,12 +22,16 @@ const PULL = 0.3;
 
 export interface WorldInput {
   tier: number;
-  /** `slot` is the source's place in its age, so a station never moves. */
-  stations: { id: string; owned: number; slot: number }[];
+  /** `slot` is the source's place in its age, so a station never moves. `bonus` is its count multiplier. */
+  stations: { id: string; owned: number; slot: number; bonus: number }[];
   /** Sources with nothing built yet. `ready` when one can be bought right now. */
   plots: { slot: number; ready: boolean }[];
   /** Power is flowing into the Wonder. */
   building: boolean;
+  /** Orbital launch window (Ascent only): a rocket goes up when it opens. */
+  launch: boolean;
+  /** 0..1 heat in the accretion disk (Erebus only). */
+  heat: number;
   /** A peak-demand window is open: the altar pays triple. */
   peak: boolean;
   charge: number;
@@ -104,6 +108,7 @@ interface Station {
   id: string;
   slot: number;
   owned: number;
+  bonus: number;
   level: number;
   fur: Fur;
   x: number;
@@ -164,7 +169,7 @@ export class World {
   private tier = -1;
   private backdrop: HTMLCanvasElement | null = null;
   private floor: HTMLCanvasElement | null = null;
-  private input: WorldInput = { tier: 0, stations: [], plots: [], building: false, peak: false, charge: 0, ready: false, progress: 0, pace: 0.3 };
+  private input: WorldInput = { tier: 0, stations: [], plots: [], building: false, peak: false, launch: false, heat: 0, charge: 0, ready: false, progress: 0, pace: 0.3 };
   private stations: Station[] = [];
   private strollers: Stroller[] = [];
   private parts: Particle[] = [];
@@ -180,6 +185,9 @@ export class World {
   private altarDrop = 0;
   private altarDropV = 0;
   private storm = 0;
+  /** Seconds since lift-off; parked high when nothing is flying. */
+  private rocket = 99;
+  private boltFrom: [number, number] | null = null;
   private covered = false;
   private altarPop = new Spring(0, 300, 9);
   private cam = new Spring(0, 110, 21);
@@ -209,6 +217,7 @@ export class World {
     this.last = performance.now();
     const loop = (now: number) => {
       const dt = Math.min((now - this.last) / 1000, 0.05);
+      this.pace(now - this.last);
       this.last = now;
       this.step(dt);
       if (!this.covered) this.draw();
@@ -219,6 +228,33 @@ export class World {
 
   stop() {
     cancelAnimationFrame(this.raf);
+  }
+
+  /** The finest pixel ratio worth painting at. Drops on a phone that can't keep up. */
+  private sharpest = 2.5;
+  private late = 0;
+  private counted = 0;
+  private quickest = 99;
+  private size: [number, number, number] | null = null;
+
+  /**
+   * Smooth beats sharp. If a good share of the last few seconds' frames came in
+   * late, paint fewer pixels. A phone in Low Power Mode is *evenly* slow (every
+   * frame 33 ms, none quicker): that is the system's cap, and fewer pixels
+   * wouldn't help, so it's left alone.
+   */
+  private pace(ms: number) {
+    if (this.covered || ms > 250 || this.landed < 3) return; // not painting, or just back
+    this.counted++;
+    this.quickest = Math.min(this.quickest, ms);
+    if (ms > 24) this.late++;
+    if (this.counted < 240) return;
+    if (this.late / this.counted > 0.3 && this.quickest < 24 && this.sharpest > 1.5 && this.size) {
+      this.sharpest -= 0.5;
+      this.resize(...this.size);
+    }
+    this.counted = this.late = 0;
+    this.quickest = 99;
   }
 
   /** A full-height sheet hides the courtyard: keep time, but don't paint it. */
@@ -233,7 +269,8 @@ export class World {
   /** `hud`: where the header ends, in CSS px. The view is composed below it. */
   resize(cssW: number, cssH: number, hud: number) {
     if (!cssW || !cssH) return;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    this.size = [cssW, cssH, hud];
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.sharpest);
     this.scale = cssW / DESIGN_W;
     this.h = cssH / this.scale;
     this.canvas.width = Math.round(cssW * this.dpr);
@@ -248,6 +285,9 @@ export class World {
     this.bowlPos = { x: 58, y: this.hz + this.floorH * 0.9 };
     for (const s of this.stations) Object.assign(s, this.spot(s.slot));
     this.backdrop = null;
+    // Sizing a canvas wipes it, and this runs after the frame's paint: without a
+    // repaint here, every banner that comes or goes blanks the scene for a frame.
+    if (!this.covered) this.draw();
   }
 
   /** Where the visible sky starts, just under the header. */
@@ -277,6 +317,9 @@ export class World {
   }
 
   sync(next: WorldInput) {
+    if (next.launch && !this.input.launch) this.rocket = 0;
+    // Heat only ever drops all at once, and only because the disk let go.
+    if (this.input.heat > 0.7 && next.heat < 0.2 && next.tier === this.tier) this.flare();
     this.input = next;
     if (next.tier !== this.tier) {
       const arriving = this.tier >= 0;
@@ -292,8 +335,9 @@ export class World {
     for (const b of built) {
       const cur = this.stations.find((s) => s.id === b.id);
       if (cur) {
-        if (b.owned > cur.owned) this.bought(cur, b.owned);
+        if (b.owned > cur.owned) this.bought(cur, b);
         cur.owned = b.owned;
+        cur.bonus = b.bonus;
         cur.level = stationLevel(b.owned);
         continue;
       }
@@ -321,8 +365,8 @@ export class World {
       const n = this.strollers.length;
       this.strollers.push({
         // In from off screen, each by a way that doesn't cross the others.
-        x: n % 2 ? [120, 240][(n - 1) / 2] : DESIGN_W + 40 + n * 20,
-        y: n % 2 ? this.h + 40 : this.hz + this.floorH * 0.93,
+        x: n === 1 ? -40 : DESIGN_W + 40 + n * 20,
+        y: this.hz + this.floorH * (n % 2 ? 0.79 : 0.93),
         lane: n,
         ...this.wander(n),
         act: 'sit',
@@ -413,8 +457,9 @@ export class World {
     }
   }
 
-  private bought(s: Station, owned: number) {
-    if (stationLevel(owned) > s.level) this.stepUp(s, owned);
+  private bought(s: Station, next: { owned: number; bonus: number }) {
+    if (next.bonus > s.bonus) this.stepUp(s, '×2 power!');
+    else if (stationLevel(next.owned) > s.level) this.stepUp(s, 'Level up!');
     s.pop.kick(6.5);
     s.rate = Math.min(4.5, s.rate + 1.4);
     s.mood.happy = Math.max(s.mood.happy, 0.7);
@@ -423,8 +468,8 @@ export class World {
     this.emit({ kind: 'ring', x: s.x, y: s.y, size: 44, max: 0.45, color: '#ffce2e' });
   }
 
-  /** A station crosses one of its steps and visibly becomes something bigger. */
-  private stepUp(s: Station, owned: number) {
+  /** A station doubles, or crosses one of its steps and visibly becomes something bigger. */
+  private stepUp(s: Station, text: string) {
     s.pop.kick(9);
     s.mood.boop();
     s.rate = 4.5;
@@ -434,13 +479,14 @@ export class World {
       window.setTimeout(() => this.emit({ kind: 'ring', x: s.x, y: s.y, size, max: 0.6, color: '#ffce2e' }), d * 1000);
     }
     this.confetti(s.x, s.y - 60, 24, 40);
-    this.emit({ kind: 'word', x: clamp(s.x, 60, DESIGN_W - 60), y: s.y - 100, vy: -20, size: 24, max: 1.6, color: '#ffce2e', text: owned >= 25 ? '×2 power!' : 'Level up!' });
+    this.emit({ kind: 'word', x: clamp(s.x, 60, DESIGN_W - 60), y: s.y - 100, vy: -20, size: 24, max: 1.6, color: '#ffce2e', text });
     if (!this.calm) this.shake = 5;
   }
 
   /** The altar fires. */
   strike(peak: boolean) {
     this.boltPeak = peak;
+    this.boltFrom = null;
     this.boltLife = peak ? 0.62 : 0.4;
     this.boltTick = 0;
     this.altarPop.kick(peak ? 9 : 6.5);
@@ -466,6 +512,24 @@ export class World {
     for (const c of this.strollers) jolt(c.mood, c.x, c.y);
     // Walter does not flinch. He has seen this before.
     this.walter.squash.kick(1.2);
+  }
+
+  /** The black hole gives some back: an arc from the disk down into the altar. */
+  private flare() {
+    const x = this.w * 0.25;
+    const y = this.hz - 82;
+    this.boltFrom = [x, y];
+    this.boltPeak = false;
+    this.boltLife = 0.7;
+    this.boltTick = 0;
+    this.altarPop.kick(6);
+    this.sparks(x, y, 34, 1.3, '#ffb545');
+    this.sparks(this.ax, this.ay - 78, 20);
+    this.emit({ kind: 'word', x: this.ax, y: this.ay - 168, vy: -18, size: 24, max: 1.6, color: '#ffce2e', text: 'Flare!' });
+    if (!this.calm) {
+      this.flash = 0.6;
+      this.shake = 8;
+    }
   }
 
   /** Something good finished: the whole courtyard hops. */
@@ -596,6 +660,7 @@ export class World {
     this.dark = Math.max(0, this.dark - dt * 1.7);
     this.gaze.left -= dt;
     this.landed += dt;
+    this.rocket += dt * slow;
     this.treeMood.step(dt);
     this.storm += ((this.input.peak ? 1 : 0) - this.storm) * Math.min(1, dt * 2.2);
     if (this.altarDrop > 0 && this.landed > 0.75) {
@@ -735,7 +800,8 @@ export class World {
     const top = this.hz - 330;
     const tx = this.ax;
     const ty = this.ay - 74;
-    this.bolts = [{ pts: lightningPath(tx + rand(-70, 70), top, tx, ty, 46), w: this.boltPeak ? 9 : 6.5 }];
+    const [fx, fy] = this.boltFrom ?? [tx + rand(-70, 70), top];
+    this.bolts = [{ pts: lightningPath(fx, fy, tx, ty, this.boltFrom ? 30 : 46), w: this.boltPeak ? 9 : 6.5 }];
     if (this.boltPeak) this.bolts.push({ pts: lightningPath(tx + rand(-130, 130), top, tx, ty, 52), w: 5 });
     const main = this.bolts[0].pts;
     for (let i = 0; i < (this.boltPeak ? 5 : 3); i++) { // forks
@@ -817,6 +883,8 @@ export class World {
     ctx.fillRect(-20, -this.h, this.w + 40, this.h + 2);
     ctx.drawImage(this.backdrop!, 0, 0, this.w, this.hz + 60);
     age.live(ctx, this.w, this.hz, t);
+    if (this.input.heat > 0.02) paintHeat(ctx, this.w * 0.25, this.hz - 82, this.input.heat, t);
+    if (this.rocket < 5) paintRocket(ctx, 62, this.hz, this.rocket);
     if (this.dark > 0) {
       ctx.fillStyle = `rgba(16,10,52,${this.dark * 0.62})`;
       ctx.fillRect(-20, -this.h, this.w + 40, this.h + this.hz + 100);

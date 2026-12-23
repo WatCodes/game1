@@ -7,13 +7,13 @@ function LaunchWindowCard({ active, timeLeft, nextIn, surchargePct }: { active: 
       <div className="flex items-baseline justify-between">
         <span className="font-display text-[16px]">Launch Window</span>
         <span className={`font-mono text-[13px] ${active ? 'text-ok' : 'text-ink-dim'}`}>
-          {active ? `OPEN — ${formatTime(timeLeft)} left` : `next in ${formatTime(nextIn)}`}
+          {active ? `Open for ${formatTime(timeLeft)}` : `Opens in ${formatTime(nextIn)}`}
         </span>
       </div>
       <p className="mt-1 text-[12px] leading-relaxed text-ink-dim">
         {active
-          ? 'Orbital launches are cleared — purchases cost normal price.'
-          : `Launch control is holding bulk orders. Purchases cost +${surchargePct}% until the next window (automation still buys, just pricier).`}
+          ? 'Cleared for launch. Generators are at their normal price.'
+          : `Off schedule, generators cost ${surchargePct}% more. Wait for the rocket.`}
       </p>
     </div>
   );
@@ -57,8 +57,7 @@ function AccretionCard({
         <span style={{ width: `${heat * 100}%`, background: heat > 0.85 ? 'var(--amber)' : undefined }} />
       </div>
       <p className="mt-1.5 text-[12px] leading-relaxed text-ink-dim">
-        Crank the feed for more output at higher upkeep. Heat maxing out fires a free power flare — pure upside, no
-        penalty for letting it happen.
+        Feed it more for more power and more upkeep. When it’s hot enough it flares, and the flare is free.
       </p>
     </div>
   );
@@ -71,12 +70,12 @@ function RelayCard({ allocation, powerPenaltyPct, rpBonusPct }: { allocation: nu
       <div className="flex items-baseline justify-between">
         <span className="font-display text-[16px]">Relay Routing</span>
         <span className="font-mono text-[13px]">
-          <span className="text-danger">-{powerPenaltyPct}%</span> power ·{' '}
-          <span className="text-current">+{rpBonusPct}%</span> RP
+          <span className="text-danger">{powerPenaltyPct ? '−' : ''}{powerPenaltyPct}%</span> power ·{' '}
+          <span className="text-current">{rpBonusPct ? '+' : ''}{rpBonusPct}%</span> RP
         </span>
       </div>
       <label className="mt-2 block text-[12px] text-ink-dim" htmlFor="relay-alloc">
-        Research array allocation <span className="font-mono text-current">{Math.round(allocation * 100)}%</span>
+        Relays on research <span className="font-mono text-current">{Math.round(allocation * 100)}%</span>
       </label>
       <input
         id="relay-alloc"
@@ -89,8 +88,7 @@ function RelayCard({ allocation, powerPenaltyPct, rpBonusPct }: { allocation: nu
         className="mt-1 w-full accent-[var(--cyan)]"
       />
       <p className="mt-1.5 text-[12px] leading-relaxed text-ink-dim">
-        Divert the galactic relay network from power delivery to the research array — a straight trade, not free
-        research.
+        Point the relays at the Lab: less power, more research.
       </p>
     </div>
   );

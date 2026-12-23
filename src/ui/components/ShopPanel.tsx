@@ -133,7 +133,7 @@ export function ShopPanel() {
           </p>
         )}
         <p className="mt-1.5 text-center font-body text-[12.5px] text-ink-dim">
-          Miss a day? The first one's forgiven — your streak holds.
+          Miss a day? The first one’s forgiven.
         </p>
       </div>
 
@@ -149,7 +149,7 @@ export function ShopPanel() {
         }
         title="Demand Contract"
         duration="15 min"
-        desc="Double all power output."
+        desc="Double all power."
         cost={CONFIG.BOOST_POWER_COST}
         affordable={credits >= CONFIG.BOOST_POWER_COST}
         activeLabel={boosts.powerLeft > 0 ? formatTime(boosts.powerLeft) : undefined}
@@ -163,7 +163,7 @@ export function ShopPanel() {
         }
         title="Crash Program"
         duration="15 min"
-        desc="Double the Research Point trickle."
+        desc="Double all research."
         cost={CONFIG.BOOST_RP_COST}
         affordable={credits >= CONFIG.BOOST_RP_COST}
         activeLabel={boosts.rpLeft > 0 ? formatTime(boosts.rpLeft) : undefined}
@@ -176,7 +176,7 @@ export function ShopPanel() {
           </span>
         }
         title="Spinning Reserve"
-        desc="Recharge the altar to full. Priced at what a full burst is worth, and not sold during peak demand — charge up before one."
+        desc="Fill the altar right now. Not sold during a peak, so buy it before one."
         cost={shop.rechargeCost}
         affordable={credits >= shop.rechargeCost && dispatch.charge < 1 && !dispatch.peakActive}
         activeLabel={dispatch.charge >= 1 ? 'full' : dispatch.peakActive ? 'peak' : undefined}

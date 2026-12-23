@@ -131,9 +131,9 @@ export const SCENES: Record<string, Scene> = {
     play: async (page) => {
       await page.getByRole('button', { name: /ASCEND/ }).last().click();
       await wait(page, 900);
-      await page.getByRole('button', { name: /Ascend — \+/ }).click();
+      await page.getByRole('button', { name: /Ascend for \+/ }).click();
       await wait(page, 600);
-      await page.getByRole('button', { name: /Confirm — Ascend/ }).click();
+      await page.getByRole('button', { name: /Yes, ascend/ }).click();
       await wait(page, 6500);
     },
   },

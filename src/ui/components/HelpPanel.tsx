@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { HELP_SECTIONS } from '../../content/help';
 import { openPrivacyChoices, privacyChoicesAvailable } from '../../platform/ads';
+import { FURS } from '../world/cat';
+import { Keeper } from './Keeper';
 
 /**
  * The privacy policy and support page, reachable from inside the game.
@@ -28,9 +30,7 @@ export function HelpPanel() {
 
   return (
     <div className="flex flex-col gap-2.5 px-3 py-3.5">
-      <p className="text-center font-body text-[13px] text-ink-dim">
-        Nothing here is a secret — it is all discoverable in play. This is just faster.
-      </p>
+      <Keeper fur={FURS[5]}>You could find all this out by playing. I’m just quicker.</Keeper>
 
       {HELP_SECTIONS.map((s) => {
         const isOpen = open === s.id;
@@ -60,7 +60,7 @@ export function HelpPanel() {
       })}
 
       <h3 className="mt-2 font-display text-[17px]">
-        PRIVACY &amp; SUPPORT
+        Privacy and support
       </h3>
       {DOCS.map((d) => {
         const isOpen = open === d.id;

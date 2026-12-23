@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { useGame, type SourceView } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
 import { atEvent, fx } from '../feedback';
+import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { CoinIcon, LockIcon } from './icons';
 import { StationSprite } from './StationSprite';
 
@@ -59,7 +60,7 @@ export const SourceRow = memo(function SourceRow({ src, slot, tier, credits }: {
           </div>
           <div className="mt-0.5 flex items-baseline justify-between text-[12.5px] font-extrabold">
             <span>
-              <span className="text-volt">+{formatPower(src.output)}/s</span>
+              {src.owned > 0 ? <span className="text-volt">+{formatPower(src.output)}/s</span> : <span className="text-ink-dim">Not built yet</span>}
               {src.upkeep > 0 && <span className="ml-1.5 text-ink-dim">−{formatPower(src.upkeep)} upkeep</span>}
             </span>
             {src.milestoneMult > 1 && <span className="text-ok">×{formatShort(src.milestoneMult)} bonus</span>}
@@ -117,14 +118,17 @@ function BuyButton({
   /** Returns how many were bought. */
   onBuy: () => number;
 }) {
+  const press = useHoldRepeat((e) => {
+    const bought = onBuy() > 0;
+    if (bought) fx.buy(atEvent(e), gain > 0 ? `+${formatPower(gain)}/s` : undefined);
+    else fx.deny();
+    return bought;
+  });
   return (
     <button
       className={`btn flex min-w-0 flex-col items-center px-0.5 pt-1.5 ${main ? 'btn-gold' : 'btn-blue'}`}
       disabled={!affordable}
-      onClick={(e) => {
-        if (onBuy() > 0) fx.buy(atEvent(e), gain > 0 ? `+${formatPower(gain)}/s` : undefined);
-        else fx.deny();
-      }}
+      {...press}
       aria-label={`${label}${sub ? ` (${sub})` : ''} for ${cost !== undefined ? formatShort(cost) : 'no'} Credits, adds ${formatPower(gain)} per second`}
     >
       <span className="font-display text-[14px] leading-none">
@@ -133,9 +137,9 @@ function BuyButton({
       </span>
       <span className="mt-1 flex items-center gap-0.5 text-[12px] font-black leading-none">
         <CoinIcon size={13} />
-        {cost !== undefined ? formatShort(cost) : '—'}
+        {cost !== undefined ? formatShort(cost) : 'none'}
       </span>
-      <span className="mt-1 whitespace-nowrap text-[10.5px] font-extrabold leading-none opacity-80">{gain > 0 ? `+${formatPower(gain)}` : '—'}</span>
+      <span className="mt-1 whitespace-nowrap text-[10.5px] font-extrabold leading-none opacity-80">{gain > 0 ? `+${formatPower(gain)}` : 'no gain'}</span>
     </button>
   );
 }

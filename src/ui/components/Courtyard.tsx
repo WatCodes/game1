@@ -17,13 +17,15 @@ import { DESIGN_W, devAgeOverride, World } from '../world/world';
  * generation mechanic, it fires **dispatch**, which already means "channel a
  * burst of power and sell it".
  */
-export function Courtyard({ lifted, covered, idle, onBuild }: {
+export function Courtyard({ lifted, covered, idle, away, onBuild }: {
   /** The half-height sheet is up: lift the scene above it. */
   lifted: boolean;
   /** A full sheet hides the scene entirely. */
   covered: boolean;
   /** Nothing is open over the courtyard, so a spark mouse may turn up. */
   idle: boolean;
+  /** A full-screen scene is playing. The courtyard makes an entrance after it. */
+  away: boolean;
   onBuild: () => void;
 }) {
   const sources = useGame((s) => s.display.sources);
@@ -35,7 +37,7 @@ export function Courtyard({ lifted, covered, idle, onBuild }: {
   const building = useGame((s) => s.display.mega.routePct > 0 && s.display.pps > 0 && !s.display.mega.complete);
   const credits = useGame((s) => s.display.credits);
   const hat = useGame((s) => s.display.hat);
-  const away = useGame((s) => !!s.cinematic);
+  const twist = useGame((s) => s.display.tierTwist);
   const wantsSpark = useGame((s) => s.display.quest?.id === 'q-spark');
   const actions = useGame((s) => s.actions);
   const stagesDone = useGame((s) => s.display.mega.stages.filter((st) => st.complete).length);
@@ -70,6 +72,8 @@ export function Courtyard({ lifted, covered, idle, onBuild }: {
       const r = frame.current!.getBoundingClientRect();
       const hud = document.querySelector('[data-hud]')?.getBoundingClientRect();
       w.resize(r.width, r.height, hud ? hud.bottom - r.top : 210);
+      // Toasts hang from the bottom of the header, whatever height it is today.
+      if (hud) document.documentElement.style.setProperty('--hud', `${hud.bottom}px`);
       const at = w.targets();
       const place = (el: HTMLElement | null, x: number, y: number) => {
         if (el) Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
@@ -94,16 +98,18 @@ export function Courtyard({ lifted, covered, idle, onBuild }: {
   useEffect(() => {
     world.current?.sync({
       tier: devAgeOverride() ?? tier,
-      stations: sources.flatMap((s, slot) => (s.owned > 0 && slot < 4 ? [{ id: s.id, owned: s.owned, slot }] : [])),
+      stations: sources.flatMap((s, slot) => (s.owned > 0 && slot < 4 ? [{ id: s.id, owned: s.owned, slot, bonus: s.milestoneMult }] : [])),
       plots: sources.flatMap((s, slot) => (s.owned > 0 || slot > 3 ? [] : [{ slot, ready: s.unlocked && credits >= s.cost1 }])),
       building,
       peak: dispatch.peakActive,
+      launch: twist.kind === 'launchWindow' && twist.active,
+      heat: twist.kind === 'accretion' ? twist.heat : 0,
       charge: dispatch.hasGeneration ? dispatch.charge : 0,
       ready: dispatch.canFire,
       progress,
       pace: Math.min(1, Math.log10(1 + pps) / 12),
     });
-  }, [tier, sources, dispatch, progress, pps, building, credits]);
+  }, [tier, sources, dispatch, progress, pps, building, credits, twist]);
 
   useEffect(() => world.current?.wear((hat ?? undefined) as HatId | undefined), [hat]);
   // A sheet takes a moment to cover the scene; keep painting until it has.
@@ -244,7 +250,7 @@ export function Courtyard({ lifted, covered, idle, onBuild }: {
           disabled={!dispatch.canFire}
           aria-label={
             !dispatch.hasGeneration
-              ? 'Channel the lightning — needs a power source first'
+              ? 'Channel the lightning. Needs a power source first'
               : dispatch.canFire
                 ? 'Channel the lightning'
                 : 'Charging'

@@ -63,7 +63,7 @@ export function PantheonPanel() {
         </span>
       </div>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-dim">
-        Gifts are forever. Spending KP never lowers your bonus — that counts all {formatShort(kp)} KP you’ve earned.
+        Gifts last forever. Spending never lowers your bonus, which counts all {formatShort(kp)} KP you’ve earned.
       </p>
 
       <div className="mt-2.5 flex flex-col gap-1.5">

@@ -63,7 +63,7 @@ export function OfflineModal() {
             The Cats Kept Watch
           </h2>
           <p className="mt-1.5 font-body text-[13.5px] leading-snug text-ink-dim">
-            The grid never slept. Neither did they — mostly.
+            The grid never slept. Neither did they. Mostly.
           </p>
         </div>
 
@@ -114,10 +114,10 @@ export function OfflineModal() {
                 }}
               >
                 {claiming ? (
-                  'LOADING…'
+                  'Loading…'
                 ) : (
                   <>
-                    ▶ {adsAvailable() ? 'WATCH & COLLECT' : 'COLLECT'} ×2
+                    ▶ {adsAvailable() ? 'Watch and collect' : 'Collect'} ×2
                     <span className="font-mono font-semibold opacity-80">
                       +{formatShort(Math.floor(offline.creditsGained * 2))} CR
                     </span>
@@ -132,7 +132,7 @@ export function OfflineModal() {
                   dismissOffline();
                 }}
               >
-                Collect ×1 and return
+                Just collect
               </button>
             </>
           ) : (
@@ -141,7 +141,7 @@ export function OfflineModal() {
               className="btn btn-gold sheen flex w-full items-center justify-center gap-2 px-4 pt-3 pb-3.5 font-display text-[17px]"
               onClick={dismissOffline}
             >
-              COLLECT
+              Collect
             </button>
           )}
         </div>

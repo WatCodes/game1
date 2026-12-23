@@ -33,6 +33,15 @@ saves. Reduced Motion turns off shake, flash, coins and confetti.
 **Fonts** (`@fontsource`, bundled for offline launch): Bagel Fat One for titles and
 numbers, Nunito for reading. They replaced Cinzel, Spectral and JetBrains Mono.
 
+**Words.** Short, plain, a little dry. No long dashes and no emoji in anything a player
+reads. It's a *Wonder* (never megaproject), *generators* (never plants or fleet), an *age*
+(never tier). A toast is a title and one quieter line.
+
+**Presses.** Buy buttons repeat while held (`hooks/useHoldRepeat.ts`). Anything that opens
+under the finger must ignore the tap that opened it (see the Lab card).
+
+Returning players get one card after a big update (`content/whats-new.ts`; bump `id`).
+
 Adding a source? It needs a `Draw` in `stations.ts` and a cat in `roster.ts`. Adding a
 hat? One entry in `hats.ts` and one in `content/wardrobe.ts`.
 

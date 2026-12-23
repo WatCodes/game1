@@ -60,6 +60,7 @@ function float(text: string, at: At | undefined, tone: 'volt' | 'ok' | 'danger' 
 // A run of quick purchases climbs in pitch; a pause resets it.
 let buyStep = 0;
 let lastBuy = 0;
+let lastFloat = 0;
 const BUY_RUN_MS = 1200;
 
 const play = (kind: Sfx, step?: number) => sfx(kind, step);
@@ -68,12 +69,19 @@ export const fx = {
   /** A source bought. `text` is the gain, e.g. "+1.2 kW/s". */
   buy(at?: At, text?: string) {
     const now = Date.now();
+    const before = lastBuy;
     buyStep = now - lastBuy < BUY_RUN_MS ? buyStep + 1 : 0;
     lastBuy = now;
     play('buy', buyStep);
     impact('light');
-    if (at) burst(at.x, at.y, '#ffce2e', Math.min(16, 8 + buyStep));
-    if (text) float(text, at, 'volt');
+    // Held down, purchases come fifteen a second: fewer sparks each, and only
+    // some of them get a number, or it turns to soup.
+    const rapid = now - before < 220;
+    if (at) burst(at.x, at.y, '#ffce2e', rapid ? 5 : Math.min(16, 8 + buyStep));
+    if (text && now - lastFloat > 260) {
+      lastFloat = now;
+      float(text, at, 'volt');
+    }
   },
   /** Tapped something that can't be afforded or done right now. */
   deny() {

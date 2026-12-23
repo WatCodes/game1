@@ -129,7 +129,7 @@ export function GridPanel() {
                 <CoinIcon size={13} />
                 {formatShort(l.cost)}
               </span>
-              {urgent && <span className="sr-only"> — recommended fix</span>}
+              {urgent && <span className="sr-only">, recommended</span>}
             </button>
           );
         })}

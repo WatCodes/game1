@@ -316,7 +316,7 @@ export function MarketPanel() {
         <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-dim">
           {holding ? (
             <>
-              Release whenever you like — there&rsquo;s no timer. Selling at a profit lights the Grid Surge (×1.5
+              Release whenever you like. Selling at a profit lights the Grid Surge (×1.5
               power){surgeLeft > 0 ? ', and it’s lit now' : ''}.
             </>
           ) : canCharge ? (
@@ -325,7 +325,7 @@ export function MarketPanel() {
               a real rise.
             </>
           ) : (
-            <>Earn more Credits, or build more generation — the battery holds a share of your output.</>
+            <>The battery holds a share of your output. Earn Credits or build more to store more.</>
           )}
         </p>
       </Section>
@@ -345,7 +345,7 @@ export function MarketPanel() {
         <OrderRow side="sell" value={m.sellAbove} suggest={sellSuggest} canStep={sellOk} onSet={(p) => setOrder('sell', p)} />
         {sellBelowCost && (
           <p className="mt-1 text-right font-mono text-[11.5px]" style={{ color: 'var(--danger)' }}>
-            below your break-even of {breakEven.toFixed(2)} — this order sells at a loss
+            You break even at {breakEven.toFixed(2)}, so this sells at a loss
           </p>
         )}
       </Section>

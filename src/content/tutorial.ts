@@ -24,12 +24,12 @@ export const MOMENTS: Record<MomentId, { style: 'do' | 'tell'; anchor: string; c
   altar: {
     style: 'do',
     anchor: 'altar',
-    copy: 'The altar is charged. Tap it to channel a bolt — the burst sells straight for Credits.',
+    copy: 'The altar is charged. Tap it, and the bolt sells straight for Credits.',
   },
   research: {
     style: 'do',
     anchor: 'rail-lab',
-    copy: 'Research Points (RP) tick up on their own, even while you’re away. You can afford your first research — open the Lab.',
+    copy: 'Research Points (RP) tick up on their own, even while you’re away. You can afford your first research, so open the Lab.',
   },
   kp: {
     style: 'tell',
@@ -56,8 +56,8 @@ export const CURRENCY_CARDS: Record<'cr' | 'rp' | 'kp', { title: string; lines: 
   rp: {
     title: 'Research Points · RP',
     lines: [
-      ['What', 'Progress in the Lab. Research is permanent — it survives ascension.'],
-      ['Earn', 'Automatically, every second — and at half rate while you’re away.'],
+      ['What', 'Progress in the Lab. Research is permanent. It survives ascension.'],
+      ['Earn', 'Automatically, every second. Half speed while you’re away.'],
       ['Raise', 'Kardashev Points, certain research, and the Crash Program in the Agora.'],
       ['Spend', 'Research in the Lab, and authorizing Wonder stages.'],
     ],

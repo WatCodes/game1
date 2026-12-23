@@ -37,8 +37,8 @@ export function CurrencyCard({ id, anchor, onClose }: { id: CurrencyId; anchor: 
     id === 'cr'
       ? `Right now you’re earning ${formatShort(creditsPerSec)} CR/s from selling power.`
       : id === 'rp'
-        ? `Right now you’re earning ${rpRate.toFixed(2)} RP/s.`
-        : `You have ${formatShort(kp)} KP — output ×${prestige.toFixed(2)}. Ascending now would earn ${formatShort(projected)} more.`;
+        ? `Right now you’re earning ${rpRate < 100 ? rpRate.toFixed(1) : formatShort(rpRate)} RP/s.`
+        : `You have ${formatShort(kp)} KP, which makes output ×${prestige < 100 ? prestige.toFixed(2) : formatShort(prestige)}. Ascending now would earn ${formatShort(projected)} more.`;
 
   return createPortal(
     <>
@@ -74,7 +74,7 @@ export function CurrencyCard({ id, anchor, onClose }: { id: CurrencyId; anchor: 
             </div>
           ))}
         </dl>
-        <p className="mt-2.5 border-t border-line pt-2 font-body text-[13px] text-ink-dim">{yours}</p>
+        <p className="mt-2.5 border-t-2 border-[var(--ink)] pt-2 font-body text-[13px] text-ink-dim">{yours}</p>
       </div>
     </>,
     document.body,

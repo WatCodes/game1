@@ -57,7 +57,7 @@ export function MegaprojectPanel() {
           <span className="shrink-0 font-mono font-display text-[21px] text-volt">{pct}%</span>
         </div>
         <p className="mt-0.5 font-body text-[13.5px] leading-snug text-ink-dim">
-          Your signature Wonder. Complete it to ascend the Kardashev scale.
+          Finish it and the colony can ascend to the next age.
         </p>
       </div>
 
@@ -94,7 +94,7 @@ export function MegaprojectPanel() {
 
       {mega.complete ? (
         <p className="card px-3.5 py-3 text-[15px] text-ascend">
-          Construction complete. Ascension is available from the dock.
+          It’s finished. Head to Ascend when you’re ready.
         </p>
       ) : (
         <>
@@ -117,13 +117,12 @@ export function MegaprojectPanel() {
             />
             {boardOpen ? (
               <p className="mt-1.5 font-body text-[13px] leading-snug text-ink-dim">
-                Diverting {proj}% of generation. {fillLabel(remaining, inflow)}
+                {fillLabel(remaining, inflow)}
                 {proj > 0 && proj < 100 && <span> The rest still sells for Credits.</span>}
               </p>
             ) : (
               <p className="mt-1.5 font-body text-[13px] leading-snug text-ink-dim">
-                Routing opens with the Dispatch Board, once the city has made{' '}
-                {formatPower(CONFIG.UNLOCK_BOARD_POWER)}·s. Until then every Watt sells for Credits.
+                Opens once the city has made {formatPower(CONFIG.UNLOCK_BOARD_POWER)} in total. Until then, all your power sells for Credits.
               </p>
             )}
           </div>
@@ -134,14 +133,14 @@ export function MegaprojectPanel() {
               <div className="well px-3.5 py-2.5">
                 <p className="font-body text-[13.5px] leading-snug text-current">
                   <b>Next stage locked.</b> Research <span className="font-semibold">{mega.authBlockedBy}</span> in the Lab
-                  to authorize it.
+                  to open it.
                 </p>
               </div>
             ) : (
               <div className={"card px-3.5 py-3"}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-body text-[13.5px] leading-snug text-ink-dim">
-                    {atBoundary ? 'Construction paused — authorize the next stage to continue.' : 'Authorize the next stage.'}
+                    {atBoundary ? 'Building has stopped. Open the next stage to go on.' : 'Open the next stage early.'}
                   </p>
                   <button
                     className="btn btn-gold shrink-0 px-3 pt-1.5 font-display text-[14px]"
@@ -161,14 +160,12 @@ export function MegaprojectPanel() {
           {/* --- the cost of the next stage: it dismantles your weakest plants --- */}
           {mega.decommissionPct > 0 && (
             <p className="well px-3.5 py-2.5 font-body text-[13.5px] leading-snug text-danger">
-              Completing the next stage dismantles {Math.round(mega.decommissionPct * 100)}% of your fleet — your
-              lowest-output plants go first.
+              The next stage takes {Math.round(mega.decommissionPct * 100)}% of your generators for parts, smallest first.
             </p>
           )}
 
           <p className="px-0.5 text-[13px] leading-relaxed text-ink-dim">
-            Each completed stage grants a permanent ×1.1 output bonus this run. Stages 3–5 need this tier's key research.
-            Completing the Wonder unlocks Ascension.
+            Each stage makes everything ×1.1 until you ascend. Stages 3 to 5 need this age’s key research.
           </p>
         </>
       )}

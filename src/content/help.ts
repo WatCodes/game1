@@ -28,7 +28,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     body: [
       'Sources make Watts. Watts sell for Credits. Research Points tick up on their own.',
       'Spend Research in the Lab, finish the Wonder, then ascend: you lose the buildout, keep permanent multipliers, and rebuild faster.',
-      'Nothing is on a timer. Leave for a week — the grid keeps running.',
+      'Nothing is on a timer. Leave for a week and the grid keeps running.',
     ],
   },
   {
@@ -53,24 +53,24 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'Dispatch',
     body: [
       'The sell slider sets how much delivered power becomes Credits. The rest stays as Watts.',
-      'Selling hard floods the market and the price sags; easing off lets it recover. No wrong setting — just Credits now against a better rate later.',
+      'Selling hard floods the market and the price sags; easing off lets it recover. There’s no wrong setting, only Credits now or a better rate later.',
     ],
   },
   {
     id: 'lab',
     title: 'The Lab',
     body: [
-      'Research is permanent and survives ascension. It unlocks sources, automation, and the key project each tier needs.',
-      'Research Points accrue on their own, even while the app is closed — at a reduced rate.',
+      'Research is permanent and survives ascension. It unlocks sources, automation, and the key project each age needs.',
+      'Research Points add up on their own. While the app is closed they come in at half speed.',
     ],
   },
   {
     id: 'wonder',
     title: 'The Wonder',
     body: [
-      'Each tier has one megaproject. Finishing it unlocks Ascension.',
-      'The route slider diverts generation into construction. Too much browns out the grid — raise it until the header complains, then back off.',
-      'Each stage grants a permanent multiplier. Later ones need that tier’s key research first.',
+      'Each age has one Wonder. Finish it and you can ascend.',
+      'The route slider diverts generation into construction. Too much browns out the grid. Raise it until the header complains, then back off.',
+      'Each stage grants a permanent multiplier. Later ones need that age’s key research first.',
     ],
   },
   {
@@ -78,7 +78,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'The Market',
     body: [
       'Demand drifts on its own. Store power in the battery while it’s cheap, and release it when it isn’t.',
-      'Batteries lose a little on the round trip, so only a real rise pays. There is no clock — hold as long as you like.',
+      'Batteries lose a little on the round trip, so only a real rise pays. There is no clock, so hold as long as you like.',
       'Selling at a profit lights the Grid Surge: ×1.5 power, longer for bigger wins.',
       'Standing orders trade at your prices while you play. They rest while you’re away.',
     ],
@@ -106,8 +106,8 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'Ascension',
     body: [
       'Ascending resets sources, stored power and the megaproject. You keep Kardashev Points, research and Research Points.',
-      'Kardashev Points multiply output forever. Ascending is always a gain — the reset is the point.',
-      'Spend Kardashev Points in the Pantheon (on the Ascend screen) on gifts that last forever. Spending never lowers the bonus — that counts every KP you’ve ever earned.',
+      'Kardashev Points multiply output forever. Ascending is always a gain. The reset is the point.',
+      'Spend Kardashev Points in the Pantheon (on the Ascend screen) on gifts that last forever. Spending never lowers your bonus, which counts every KP you’ve ever earned.',
     ],
   },
   {

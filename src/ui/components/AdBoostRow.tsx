@@ -42,13 +42,13 @@ export function AdBoostRow() {
         <BoltIcon size={38} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="font-body text-sm font-semibold">
+        <div className="text-[15px] font-extrabold">
           A Favour from the Gods
           <span className="ml-1.5 whitespace-nowrap font-mono text-[12px] font-normal text-ink-dim">{minutes} min</span>
         </div>
         <div className="font-body text-[12.5px] leading-snug text-ink-dim">
           {ads.canWatch
-            ? `${verb} for a free ×${CONFIG.BOOST_MULT} boost — your pick.`
+            ? `${verb} for a free ×${CONFIG.BOOST_MULT}. Your pick.`
             : `Zeus is not feeling generous. Back in ${formatTime(ads.cooldownLeft)}.`}
         </div>
       </div>
@@ -61,7 +61,7 @@ export function AdBoostRow() {
               disabled={busy}
               onClick={() => void take(kind)}
             >
-              {kind === 'power' ? '×2 PWR' : '×2 RP'}
+              {kind === 'power' ? 'Power' : 'Research'}
             </button>
           ))}
         </div>

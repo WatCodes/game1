@@ -28,7 +28,7 @@ export function PatronCard() {
         {done
           ? 'Both gifts earned: Credits ×2 and Research ×2, forever. Thank you.'
           : p.tier === 1
-            ? `Credits ×2 forever — earned. ${p.tier2 - p.ads} more ads for Research ×2 forever.`
+            ? `Credits ×2 is yours. ${p.tier2 - p.ads} more ads for Research ×2 forever.`
             : `Finish ${p.tier1} ads for Credits ×2 forever, then ${p.tier2} for Research ×2. Survives ascending.`}
       </div>
       {!done && (
@@ -38,7 +38,7 @@ export function PatronCard() {
       )}
       {!done && (
         <div className="mt-1 font-mono text-[12px] text-ink-dim">
-          {p.ads}/{goal} ads{p.capReached ? ' · today’s count is full — come back tomorrow' : ''}
+          {p.ads}/{goal} ads{p.capReached ? '. That’s today’s limit, back tomorrow' : ''}
         </div>
       )}
     </div>

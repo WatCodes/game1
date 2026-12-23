@@ -26,10 +26,10 @@ export function nextObjective(s: GameState): Objective | null {
   const first = sources[0];
 
   if (first && owned === 0) {
-    return { id: 'first-source', text: `Put a ${first.name} to work` };
+    return { id: 'first-source', text: `Put ${/^[AEIOU]/.test(first.name) ? 'an' : 'a'} ${first.name} to work` };
   }
   if (owned < 5) {
-    return { id: 'grow', text: `Grow the colony — ${owned}/5 generators` };
+    return { id: 'grow', text: `Grow the colony: ${owned}/5 generators` };
   }
   if (!Object.values(s.research).some((n) => n.purchased)) {
     return { id: 'first-research', text: 'Open the Lab and buy your first research' };
@@ -49,11 +49,11 @@ export function nextObjective(s: GameState): Objective | null {
   if (isUnlocked(s, 'transmission')) {
     const gen = generationPerSec(s);
     if (gen > transmissionCap(s) * (1 + CONFIG.GRID_STRANDED_HINT_FRACTION)) {
-      return { id: 'upgrade-grid', text: 'Your grid is maxed — upgrade Transmission to carry more power' };
+      return { id: 'upgrade-grid', text: 'Your grid is full. Upgrade Transmission' };
     }
   }
   if (isMegaprojectComplete(s)) {
-    return { id: 'ascend', text: `${s.megaproject.name} is finished — ascend` };
+    return { id: 'ascend', text: `${s.megaproject.name} is finished. Time to ascend` };
   }
   if (s.megaproject.committed <= 0) {
     return { id: 'route', text: `Route power to ${s.megaproject.name} on the Dispatch Board` };

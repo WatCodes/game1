@@ -33,6 +33,7 @@ import { SoundToggle } from './components/SoundToggle';
 import { HelpButton } from './components/HelpButton';
 import { HelpPanel } from './components/HelpPanel';
 import { ColonyPanel } from './components/ColonyPanel';
+import { hasNews, markNewsSeen, WhatsNew } from './components/WhatsNew';
 import { CatIcon } from './components/icons';
 import { AdOfferCard } from './components/AdOfferCard';
 import { TutorialLayer } from './components/TutorialLayer';
@@ -66,10 +67,27 @@ export default function App() {
   const pps = useGame((s) => s.display.pps);
   const offline = useGame((s) => s.offline);
   const cinematic = useGame((s) => s.cinematic);
-  const modalOpen = !!offline || !!cinematic;
   const [introDone, setIntroDone] = useState(introSeen);
+  const [news, setNews] = useState(hasNews);
+  // The away summary goes first: it's the player's own news.
+  const newsOpen = news && !offline && !cinematic;
+  const modalOpen = !!offline || !!cinematic || newsOpen;
   // Tutorial beats never start behind anything else — docs/TUTORIAL.md.
   const tutorialBlocked = !introDone || modalOpen || (!!panel && panel !== 'sources');
+
+  // The focus ring is for people steering by keyboard; a phone that focuses a
+  // button for VoiceOver's sake shouldn't draw a box round it.
+  useEffect(() => {
+    const mark = (on: boolean) => () => document.documentElement.classList.toggle('keys', on);
+    const on = mark(true);
+    const off = mark(false);
+    window.addEventListener('keydown', on);
+    window.addEventListener('pointerdown', off);
+    return () => {
+      window.removeEventListener('keydown', on);
+      window.removeEventListener('pointerdown', off);
+    };
+  }, []);
 
   useEffect(() => {
     const start = () => prime();
@@ -110,7 +128,8 @@ export default function App() {
         {/* The world, always rendered and always animating. */}
         <Courtyard
           lifted={panel === 'sources'}
-          covered={!!panel && panel !== 'sources'}
+          covered={(!!panel && panel !== 'sources') || !!cinematic || newsOpen}
+          away={!!cinematic || newsOpen}
           idle={introDone && !panel && !modalOpen}
           onBuild={() => setPanel('sources')}
         />
@@ -171,13 +190,19 @@ export default function App() {
       </div>
 
       <TutorialLayer blocked={tutorialBlocked} />
-      <Toasts />
+      <Toasts hold={modalOpen || !introDone} high={!!panel && panel !== 'sources'} />
       {/* Below the modals in the stack on purpose — an optional offer must never
           sit on top of the away summary, an ascension, or the intro. */}
       <AdOfferCard />
       <OfflineModal />
       <AscensionOverlay />
-      <IntroOverlay onFinish={() => setIntroDone(true)} />
+      {newsOpen && <WhatsNew onClose={() => setNews(false)} />}
+      <IntroOverlay
+        onFinish={() => {
+          markNewsSeen();
+          setIntroDone(true);
+        }}
+      />
     </div>
   );
 }

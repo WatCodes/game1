@@ -60,57 +60,57 @@ export function buildResearch(): ResearchNode[] {
     });
     nodes.push({
       id: `rp-t${tier}`, name: rp!, tier, cost: 2.5 * R, prereqs: [],
-      desc: 'Research rate ×1.75.',
+      desc: 'Research comes in ×1.75 faster.',
       effect: { kind: 'multRpRate', x: 1.75 },
     });
     nodes.push({
       id: `auto-${id0}`, name: auto0!, tier, cost: 5 * R, prereqs: [],
-      desc: `A manager auto-buys ${name0}s while affordable.`,
+      desc: `Buys ${name0}s for you whenever you can afford one.`,
       effect: { kind: 'unlockAutomation', sourceId: id0 },
     });
     if (auto1) {
       nodes.push({
         id: `auto-${id1}`, name: auto1, tier, cost: 8 * R, prereqs: [`auto-${id0}`],
-        desc: `A manager auto-buys ${name1}s while affordable.`,
+        desc: `Buys ${name1}s for you whenever you can afford one.`,
         effect: { kind: 'unlockAutomation', sourceId: id1 },
       });
     }
     nodes.push({
       id: `mega-t${tier}`, name: mega!, tier, cost: 4 * R, prereqs: [],
-      desc: 'Megaproject cost −15%.',
+      desc: 'The Wonder costs 15% less.',
       effect: { kind: 'reduceMegaprojectCost', x: 0.15 },
     });
     if (offline) {
       nodes.push({
         id: `offline-t${tier}`, name: offline, tier, cost: 3 * R, prereqs: [],
-        desc: 'Offline earnings cap +4h.',
+        desc: 'Keep earning for 4 more hours while you’re away.',
         effect: { kind: 'increaseOfflineCap', seconds: 14400 },
       });
     }
     nodes.push({
       id: `eff-t${tier}`, name: efficiency!, tier, cost: 2 * R, prereqs: [],
-      desc: 'All upkeep −50%.',
+      desc: 'Everything costs half as much to run.',
       effect: { kind: 'reduceUpkeep', x: 0.5 },
     });
     // --- Dispatch Board levers: one per rail ---
     if (credits) {
       nodes.push({
         id: `credits-t${tier}`, name: credits, tier, cost: 3 * R, prereqs: [],
-        desc: 'Power sells for +25% CR.',
+        desc: 'Power sells for 25% more.',
         effect: { kind: 'multCredits', x: 1.25 },
       });
     }
     if (demand) {
       nodes.push({
         id: `demand-t${tier}`, name: demand, tier, cost: 3.5 * R, prereqs: [],
-        desc: 'Grid demand −20% — sell more before browning out.',
+        desc: 'The grid needs 20% less, so you can sell more.',
         effect: { kind: 'reduceDemand', x: 0.2 },
       });
     }
     if (salvage) {
       nodes.push({
         id: `salvage-t${tier}`, name: salvage, tier, cost: 4.5 * R, prereqs: [],
-        desc: 'Megaproject stages dismantle 30% fewer plants.',
+        desc: 'Wonder stages take 30% fewer generators.',
         effect: { kind: 'reduceDecommission', x: 0.3 },
       });
     }

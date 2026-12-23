@@ -58,7 +58,7 @@ function reportBody(): string {
     'Your device and iOS version (Settings → General → About):',
     '',
     '',
-    "If the game still opens, Export your save from the Ascend panel and paste it below — reports with a save attached tend to get fixed, ones without often can't be reproduced.",
+    "If the game still opens, Export your save from the Ascend panel and paste it below. A save makes a bug much easier to find.",
     '',
     '',
     '--- please leave the lines below ---',

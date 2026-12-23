@@ -2,49 +2,50 @@ import { useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
 import { fx } from '../feedback';
+import { StarIcon } from './icons';
+import { Postcard } from './Postcard';
 
 export function AscendPanel() {
   const ascendView = useGame((s) => s.display.ascend);
   const kp = useGame((s) => s.display.kp);
+  const tier = useGame((s) => s.display.tier);
   const mega = useGame((s) => s.display.mega);
   const doAscend = useGame((s) => s.actions.doAscend);
   const [confirming, setConfirming] = useState(false);
 
   return (
       <div className="card p-3.5">
-        <h2 className="font-display text-[20px] text-ascend">Ascension</h2>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-dim">
-          Reset your buildout and graduate to the <span className="text-ink">{ascendView.nextEra}</span> — powering{' '}
-          <span className="text-ink">{ascendView.nextScale}</span>.
-        </p>
-
-        <div className="mt-3 well px-3 py-2 text-[15px]">
-          <div className="flex justify-between">
-            <span className="text-ink-dim">Projected gain</span>
-            <span className="text-ascend">+{formatShort(ascendView.projected)} KP</span>
+        <Postcard tier={tier + 1} />
+        <div className="mt-2.5 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[12.5px] font-extrabold leading-none text-ink-dim">Next stop</div>
+            <h2 className="mt-1 font-display text-[23px] leading-[1.05] text-ascend">{ascendView.nextEra}</h2>
           </div>
-          <div className="mt-1 flex justify-between text-xs">
-            <span className="text-ink-dim">Current</span>
-            <span>{formatShort(kp)} KP</span>
+          <div className="well shrink-0 px-3 py-1.5 text-center">
+            <div className="flex items-center gap-1 font-display text-[20px] leading-none text-ascend">
+              <StarIcon size={20} />+{formatShort(ascendView.projected)}
+            </div>
+            <div className="mt-1 text-[11.5px] leading-none text-ink-dim">Kardashev Points</div>
           </div>
         </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 text-[13px] leading-relaxed">
-          <div className="well p-2.5 text-ink-dim">
-            <div className="font-display text-[15px] text-danger">Resets</div>
-            Power sources · stored power · run milestones · megaproject
-          </div>
-          <div className="well p-2.5 text-ink-dim">
-            <div className="font-display text-[15px] text-ok">Keeps</div>
-            Kardashev Points · all research · RP · Pantheon gifts
-          </div>
+        <p className="mt-2 text-[13.5px] leading-snug text-ink-dim">
+          There you power <span className="text-ink">{ascendView.nextScale}</span>. You have {formatShort(kp)} KP, and every one makes everything faster.
+        </p>
+        <div className="mt-2.5 flex flex-col gap-1 text-[13px] font-extrabold leading-snug">
+          <div><span className="font-display text-ok">Keep</span> research, KP, gifts, Credits and hats</div>
+          <div><span className="font-display text-danger">Leave</span> your generators, grid and this Wonder</div>
         </div>
 
         {!ascendView.can ? (
-          <p className="mt-3 text-[13px] text-ink-dim">
-            Blocked: complete the <span className="text-ink">{mega.name}</span> first (
-            {Math.floor(mega.progress * 100)}% built).
-          </p>
+          <div className="mt-3">
+            <div className="flex justify-between text-[13px] font-extrabold">
+              <span>First, finish {mega.name}</span>
+              <span className="text-volt">{Math.floor(mega.progress * 100)}%</span>
+            </div>
+            <div className="bar mt-1" aria-hidden>
+              <span style={{ width: `${mega.progress * 100}%` }} />
+            </div>
+          </div>
         ) : confirming ? (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
@@ -55,7 +56,7 @@ export function AscendPanel() {
                 setConfirming(false);
               }}
             >
-              Confirm — Ascend
+              Yes, ascend
             </button>
             <button
               className="btn px-3 py-2.5 font-display text-[16px]"
@@ -69,7 +70,7 @@ export function AscendPanel() {
             className="btn btn-violet sheen mt-3 w-full px-3 py-3 font-display text-[18px]"
             onClick={() => setConfirming(true)}
           >
-            ⚡ Ascend — +{formatShort(ascendView.projected)} KP
+            Ascend for +{formatShort(ascendView.projected)} KP
           </button>
         )}
       </div>

@@ -3,15 +3,11 @@ import { useGame } from '../../store/gameStore';
 import { formatPower, formatShort, formatUnit } from '../../engine/format';
 import { CONFIG } from '../../content/config';
 import { atEvent, fx } from '../feedback';
+import { CoinIcon } from './icons';
 
 // Plain-language effect per lane — shown on the button (no hover on mobile).
-const LANE_EFFECT: Record<string, string> = {
-  v: 'raises cap + cuts loss',
-  a: 'raises cap',
-  r: 'cuts loss',
-};
+const LANE_EFFECT: Record<'v' | 'a' | 'r', string> = { v: '+Cap −Loss', a: '+Cap', r: '−Loss' };
 
-const LANE_UNIT: Record<string, string> = { v: 'V', a: 'A', r: 'Ω' };
 
 /**
  * The delivery bottleneck (Egg Inc's "which number is red"): generation must
@@ -96,7 +92,7 @@ export function GridPanel() {
       <div className="milestone-strip mt-2" aria-hidden>
         <span style={{ width: `${capPct}%`, background: congested ? 'var(--danger)' : 'var(--ok)' }} />
       </div>
-      <div className="mt-1 flex justify-between font-mono text-[12px]">
+      <div className="mt-1 flex justify-between gap-2 whitespace-nowrap font-mono text-[12px]">
         <span className="text-ink-dim">
           gen <span className="text-ink">{formatPower(grid.generation)}</span>/s → delivered{' '}
           <span className="text-volt">{formatPower(pps)}</span>/s
@@ -107,7 +103,7 @@ export function GridPanel() {
           {congested
             ? 'Lines are full'
             : lossy
-              ? 'Losing power in the lines'
+              ? 'Lines are leaking'
               : `cap ${formatPower(grid.cap)}/s`}
         </span>
       </div>
@@ -118,19 +114,20 @@ export function GridPanel() {
           return (
             <button
               key={l.lane}
-              className={`btn px-2 pt-1.5 text-left text-[12.5px] leading-tight ${urgent ? 'btn-gold' : 'btn-blue'}`}
+              className={`btn flex min-w-0 flex-col items-center px-1.5 pt-2 text-center ${urgent ? 'btn-gold' : 'btn-blue'}`}
               disabled={!l.affordable}
               onClick={(e) => {
                 buyGridLane(l.lane);
-                fx.upgrade(atEvent(e));
+                fx.upgrade(atEvent(e), LANE_EFFECT[l.lane]);
               }}
             >
-              {l.name} <span className="opacity-75">L{l.level}</span>
-              <br />
-              <span className="text-[11px]">{LANE_EFFECT[l.lane]}</span>
-              <br />
-              <span className="opacity-75">
-                {LANE_UNIT[l.lane]}↑ {formatShort(l.cost)} CR
+              <span className="font-display text-[14.5px] leading-none">{LANE_EFFECT[l.lane]}</span>
+              <span className="mt-1 w-full truncate text-[10.5px] font-extrabold leading-tight opacity-75">
+                {l.name} {l.level}
+              </span>
+              <span className="mt-1 flex items-center gap-0.5 text-[12px] font-black leading-none">
+                <CoinIcon size={13} />
+                {formatShort(l.cost)}
               </span>
               {urgent && <span className="sr-only"> — recommended fix</span>}
             </button>

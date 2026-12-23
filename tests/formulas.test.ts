@@ -176,6 +176,15 @@ describe('formatPower', () => {
 });
 
 describe('formatShort / formatTime', () => {
+  it('moves up a unit instead of printing a thousand of the last one', () => {
+    expect(formatShort(999_999)).toBe('1.00M');
+    expect(formatShort(999.97e9)).toBe('1.00T');
+    expect(formatShort(999.4e3)).toBe('999K');
+    expect(formatPower(999_700)).toBe('1.00 MW');
+    expect(formatShort(9996)).toBe('10.0K');
+    expect(formatShort(99_960)).toBe('100K');
+  });
+
   it('short-forms large counts', () => {
     expect(formatShort(999)).toBe('999');
     expect(formatShort(1500)).toBe('1.50K');

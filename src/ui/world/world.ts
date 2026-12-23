@@ -515,7 +515,8 @@ export class World {
       this.runner = null;
       this.sparks(run.x, run.y - 10, run.gold ? 40 : 22, 1.2, run.gold ? '#ffce2e' : '#8fe9ff');
       this.emit({ kind: 'ring', x: run.x, y: run.y, size: 80, max: 0.5, color: run.gold ? '#ffce2e' : '#8fe9ff' });
-      this.emit({ kind: 'word', x: clamp(run.x, 60, DESIGN_W - 60), y: run.y - 34, vy: -24, size: 20, max: 1.2, color: '#fff', text: run.gold ? 'Golden!' : 'Caught it!' });
+      // Below the catch: the payout floats up from the finger.
+      this.emit({ kind: 'word', x: clamp(run.x, 60, DESIGN_W - 60), y: run.y + 34, vy: 10, size: 18, max: 1.2, color: '#fff', text: run.gold ? 'Golden!' : 'Caught it!' });
       for (const c of this.strollers) {
         if (c.act === 'chase') Object.assign(c, { act: 'sit', wait: 1.5 });
         c.mood.boop();

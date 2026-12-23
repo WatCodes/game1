@@ -1,4 +1,4 @@
-// Generate app icons + a splash source as PNGs with no image dependencies —
+// Generate app icons as PNGs with no image dependencies —
 // a minimal PNG encoder over node:zlib.
 //
 // The mark: a cat-head silhouette in voltage amber with the lightning bolt
@@ -7,8 +7,8 @@
 //
 //   npm run icons
 //
-// icon-1024.png / splash-2732.png are the sources @capacitor/assets expands
-// into every native size — see docs/NATIVE.md.
+// assets/icon.png is the source @capacitor/assets expands into every native
+// size — see docs/NATIVE.md.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -126,13 +126,4 @@ const icon1024 = icon(1024);
 writeFileSync(new URL('icon.png', native), icon1024);
 console.log(`assets/icon.png (${icon1024.length} bytes)`);
 
-// Splash: same mark, small and centred on the app background.
-const SPLASH_SCALE = 0.26;
-const splash = png(2732, (x, y) => {
-  const u = (x - 0.5) / SPLASH_SCALE + 0.5;
-  const v = (y - 0.5) / SPLASH_SCALE + 0.5;
-  if (u < 0 || u > 1 || v < 0 || v > 1) return BG;
-  return mark(u, v) ?? BG;
-});
-writeFileSync(new URL('splash.png', native), splash);
-console.log(`assets/splash.png (${splash.length} bytes)`);
+// The launch screen is drawn with the game's own art: scripts/make-splash.mjs.

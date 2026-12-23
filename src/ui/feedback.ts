@@ -51,7 +51,10 @@ function float(text: string, at: At | undefined, tone: 'volt' | 'ok' | 'danger' 
   el.style.top = `${at.y}px`;
   if (!reduceMotion()) el.style.setProperty('--fx-drift', `${Math.round(Math.random() * 24 - 12)}px`);
   document.body.appendChild(el);
-  window.setTimeout(() => el.remove(), 1100);
+  // Near an edge, slide in until the whole number shows.
+  const half = (el.offsetWidth * 1.22) / 2 + 14;
+  el.style.left = `${Math.max(half, Math.min(window.innerWidth - half, at.x))}px`;
+  window.setTimeout(() => el.remove(), big ? 1350 : 1100);
 }
 
 // A run of quick purchases climbs in pitch; a pause resets it.

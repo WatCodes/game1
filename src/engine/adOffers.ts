@@ -1,6 +1,11 @@
 import { CONFIG } from '../content/config';
-import type { AdOfferKind, GameState } from './types';
+import type { AdOfferKind, BoostKind, GameState, Num } from './types';
 import { boostLengthMult } from './pantheon';
+import { fullSaleRate, powerPerSec } from './economy';
+import { crateSize } from './formulas';
+import { authorizedBoundary, effectiveCost, isMegaprojectComplete } from './megaproject';
+import { researchRate } from './research';
+import { isUnlocked } from './unlocks';
 
 /**
  * Pacing and payout for rewarded-ad placements.
@@ -14,17 +19,35 @@ import { boostLengthMult } from './pantheon';
  * the opt-in shape below is a design choice rather than a commitment. "No timers
  * blocking your progress" is still in the description and still binding.
  *
- * Two placements, both voluntary:
+ * The two below are the general ones. Four more live where they are useful: the
+ * golden spark mouse, the daily tribute, the altar and the Wonder; and the
+ * ascension card's is in ascension.ts. All voluntary:
  *
  *   1. A standing "watch for a free boost" control in the shop, rate-limited by
  *      `boostCooldown` so it is a periodic treat rather than an infinite tap.
  *   2. An offer that surfaces on its own every so often, sits quietly, and
  *      withdraws itself if ignored. It is a suggestion, never a modal.
  *
- * Both pay the *same* boost the shop already sells for Credits, deliberately. An
- * ad is a shortcut past a price, never a route to something otherwise
- * unobtainable — that keeps the game honest for a player who never watches one.
+ * The Agora control pays the *same* boost the shop sells for Credits. The offer
+ * pays that or a crate: ten minutes of the player's own output or research, handed
+ * over now, so it is always worth the same share of where they are. Either way an
+ * ad is a shortcut, never a route to something otherwise unobtainable — that keeps
+ * the game honest for a player who never watches one.
  */
+
+export const isBoost = (kind: AdOfferKind): kind is BoostKind => kind === 'power' || kind === 'rp';
+
+/**
+ * What a crate is worth this second; 0 for a boost. Credits only, no run power:
+ * an ad must never buy Kardashev Points or a place on the leaderboard.
+ */
+export function offerAmount(s: GameState, kind: AdOfferKind): Num {
+  if (kind === 'research') return crateSize(researchRate(s), CONFIG.AD_CRATE_SECONDS, 0);
+  if (kind === 'spark') return s.ads.prize;
+  if (kind !== 'credits') return 0;
+  const floor = (Object.values(s.sources)[0]?.baseCost ?? 0) * CONFIG.AD_CRATE_FLOOR_UNITS;
+  return crateSize(fullSaleRate(s), CONFIG.AD_CRATE_SECONDS, floor);
+}
 
 /** True when the free ad-funded boost is off cooldown. */
 export function canWatchForBoost(s: GameState): boolean {
@@ -40,17 +63,17 @@ export function canWatchForBoost(s: GameState): boolean {
  * decides that, and deliberately grants when ads are unavailable so a player on
  * the web build is never worse off.
  */
-export function grantAdBoost(s: GameState, kind: AdOfferKind): boolean {
+export function grantAdBoost(s: GameState, kind: BoostKind): boolean {
   if (!canWatchForBoost(s)) return false;
   addBoost(s, kind);
   // One cooldown covers every placement: a pop-up offer left on screen after
   // an Agora claim could otherwise grant a second boost in the same window.
-  // Codex audit #21.
-  if (s.ads.offer) clearOffer(s);
+  // Codex audit #21. A crate is no boost, so it can stay.
+  if (s.ads.offer && isBoost(s.ads.offer)) clearOffer(s);
   return true;
 }
 
-function addBoost(s: GameState, kind: AdOfferKind): void {
+function addBoost(s: GameState, kind: BoostKind): void {
   const seconds = CONFIG.BOOST_SECONDS * boostLengthMult(s);
   if (kind === 'power') s.boosts.powerLeft += seconds;
   else s.boosts.rpLeft += seconds;
@@ -73,23 +96,28 @@ export function claimOffer(s: GameState): AdOfferKind | null {
 /**
  * Pay out a claimed offer. Deliberately not gated on the cooldown: the offer
  * only *appears* when the cooldown is clear, and refusing it here would mean
- * an offer the player could see and could not take.
+ * an offer the player could see and could not take. `amount` is what the card
+ * said when they tapped, so a price that moves during the ad can't short them.
  */
-export function grantOfferBoost(s: GameState, kind: AdOfferKind): void {
-  addBoost(s, kind);
+export function grantOffer(s: GameState, kind: AdOfferKind, amount: Num = offerAmount(s, kind)): void {
+  if (kind === 'credits' || kind === 'spark') s.credits += amount;
+  else if (kind === 'research') s.rp += amount;
+  else addBoost(s, kind);
 }
 
 /** Claim and pay in one step — no ad involved (tests, and the web build). */
 export function acceptOffer(s: GameState): AdOfferKind | null {
+  const amount = s.ads.offer ? offerAmount(s, s.ads.offer) : 0;
   const kind = claimOffer(s);
-  if (kind) grantOfferBoost(s, kind);
+  if (kind) grantOffer(s, kind, amount);
   return kind;
 }
 
 export function clearOffer(s: GameState): void {
   s.ads.offer = null;
   s.ads.offerLeft = 0;
-  s.ads.nextOfferIn = offerGap(() => 0.5);
+  s.ads.prize = 0;
+  s.ads.nextOfferIn = offerGap(Math.random);
 }
 
 function offerGap(rand: () => number): number {
@@ -97,17 +125,63 @@ function offerGap(rand: () => number): number {
   return min + rand() * (max - min);
 }
 
+/** A golden mouse was caught for `paid`: offer to make it AD_SPARK_MULT times that. */
+export function offerSpark(s: GameState, paid: Num): void {
+  if (!(paid > 0)) return;
+  s.ads.offer = 'spark';
+  s.ads.prize = Math.ceil(paid * (CONFIG.AD_SPARK_MULT - 1));
+  s.ads.offerLeft = CONFIG.AD_SPARK_LIFETIME_SECONDS;
+}
+
+/** A storm: the altar full, and a peak to spend it in. Offered while it would be a wait. */
+export function canCallStorm(s: GameState): boolean {
+  return s.ads.stormCooldown <= 0 && s.dispatch.peakLeft <= 0 && s.dispatch.charge < CONFIG.AD_STORM_MAX_CHARGE && s.stats.strikes > 0 && powerPerSec(s) > 0;
+}
+/** Paid even if the altar filled during the ad; only the cooldown can refuse. */
+export function callStorm(s: GameState): boolean {
+  if (s.ads.stormCooldown > 0) return false;
+  s.dispatch.charge = 1;
+  s.dispatch.peakLeft = CONFIG.PEAK_DURATION_SECONDS;
+  s.ads.stormCooldown = CONFIG.AD_STORM_COOLDOWN_SECONDS;
+  return true;
+}
+
+/** Watts a hired crew would add to the Wonder now; 0 when there is nowhere to put them. */
+export function crewWork(s: GameState): Num {
+  if (!isUnlocked(s, 'board') || isMegaprojectComplete(s)) return 0;
+  const room = authorizedBoundary(s) - s.megaproject.committed;
+  const work = (effectiveCost(s) / s.megaproject.stages.length) * CONFIG.AD_CREW_STAGE_FRACTION;
+  return Math.max(0, Math.min(room, work));
+}
+/** Stages it finishes take their generators in the next tick, like any others. */
+export function hireCrew(s: GameState): boolean {
+  const work = crewWork(s);
+  if (s.ads.crewCooldown > 0 || work <= 0) return false;
+  s.megaproject.committed += work;
+  s.ads.crewCooldown = CONFIG.AD_CREW_COOLDOWN_SECONDS;
+  return true;
+}
+
+/** What could be offered right now, and would actually be of use. */
+function offerable(s: GameState): AdOfferKind[] {
+  const boost = canWatchForBoost(s);
+  const studying = Object.values(s.research).some((n) => !n.purchased && n.tier <= s.tier);
+  return [...(boost ? (['power'] as const) : []), 'credits', ...(studying ? (['research'] as const) : []), ...(boost && studying ? (['rp'] as const) : [])];
+}
+
 /**
  * Advance the ad clocks by `dt` seconds.
  *
- * An offer surfaces only when the boost cooldown is already clear, so the player
- * is never shown something they cannot act on. Ignoring it withdraws it — an
+ * Boosts are offered only when the boost cooldown is clear, so the player is
+ * never shown something they cannot act on; a crate is always worth having. Ignoring it withdraws it — an
  * offer that waits forever becomes wallpaper, and one that nags becomes the
  * forced ad the listing says does not exist.
  */
 export function tickAdOffers(s: GameState, dt: number, rand: () => number = Math.random): void {
   const a = s.ads;
   a.boostCooldown = Math.max(0, a.boostCooldown - dt);
+  a.stormCooldown = Math.max(0, a.stormCooldown - dt);
+  a.crewCooldown = Math.max(0, a.crewCooldown - dt);
 
   if (a.offer) {
     a.offerLeft -= dt;
@@ -117,11 +191,7 @@ export function tickAdOffers(s: GameState, dt: number, rand: () => number = Math
 
   a.nextOfferIn -= dt;
   if (a.nextOfferIn > 0) return;
-  if (a.boostCooldown > 0) {
-    // Cooldown outlasted the gap; wait rather than queue an untakeable offer.
-    a.nextOfferIn = a.boostCooldown;
-    return;
-  }
-  a.offer = rand() < 0.5 ? 'power' : 'rp';
+  const kinds = offerable(s);
+  a.offer = kinds[Math.min(kinds.length - 1, Math.floor(rand() * kinds.length))];
   a.offerLeft = CONFIG.AD_OFFER_LIFETIME_SECONDS;
 }

@@ -26,12 +26,12 @@ export function formatPower(n: Num): string {
   return n.toExponential(2).replace('e+', 'e') + ' W';
 }
 
-/** Unitless short form for counts/costs shown outside the meter. */
+/** Unitless short form for counts/costs shown outside the meter. Billions get a space and an n, because the display face draws B like an 8. */
 export function formatShort(n: Num): string {
   if (!isFinite(n)) return '∞';
   if (n < 0) return '-' + formatShort(-n);
   if (n < 1000) return n < 10 && n % 1 !== 0 ? n.toFixed(1) : Math.floor(n).toString();
-  const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp'];
+  const suffixes = ['', 'K', 'M', '\u00a0Bn', 'T', 'Qa', 'Qi', 'Sx', 'Sp'];
   const k = rung(n);
   if (k < suffixes.length) return sigfig(n / Math.pow(1000, k)) + suffixes[k];
   return n.toExponential(2).replace('e+', 'e');

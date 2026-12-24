@@ -14,8 +14,10 @@ import { Sprite } from './Sprite';
 function Face({ fur, met, size = 66 }: { fur: Fur; met: boolean; size?: number }) {
   const paint = useCallback(
     (ctx: C2D, t: number) => {
-      ctx.translate(0, 14 * (size / 66));
-      ctx.scale(size / 74, size / 74);
+      // The tall ones (star hat, halo) need the headroom; bare heads fill the tile.
+      const k = fur.hat === 'wizard' || fur.hat === 'halo' || fur.hat === 'topper' ? 0.86 : 1;
+      ctx.translate(0, 14 * (size / 66) * k);
+      ctx.scale((size / 74) * k, (size / 74) * k);
       catFront(ctx, fur, { t: met ? t : 1, face: { ...CALM, blink: met && t % 3.6 < 0.15 ? 1 : 0 } });
     },
     [fur, met, size],
@@ -171,7 +173,7 @@ function HatTile({ label, hint, on, earned, onPick, children }: { label: string;
       aria-label={earned ? `Wear ${label}` : `${label}, locked: ${hint}`}
     >
       {ask && !earned ? <span className="flex h-[62px] items-center px-0.5 text-[10.5px] font-extrabold leading-tight">{hint}</span> : <span className="flex h-[62px] items-end">{children}</span>}
-      <span className="mt-0.5 w-full truncate px-0.5 text-[11.5px] font-extrabold leading-tight">{label}</span>
+      <span className="mt-0.5 w-full truncate text-[clamp(9.5px,2.6vw,11.5px)] tracking-tight font-extrabold leading-tight">{label}</span>
     </button>
   );
 }

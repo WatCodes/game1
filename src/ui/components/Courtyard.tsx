@@ -1,3 +1,4 @@
+import { StormButton } from './StormButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { formatShort } from '../../engine/format';
@@ -56,6 +57,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hits = useRef<HTMLDivElement>(null);
   const altar = useRef<HTMLButtonElement>(null);
+  const storm = useRef<HTMLDivElement>(null);
   const walter = useRef<HTMLButtonElement>(null);
   const world = useRef<World | null>(null);
 
@@ -79,6 +81,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
         if (el) Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
       };
       place(altar.current, at.altar.x - 46, at.altar.y - 142);
+      place(storm.current, at.altar.x, at.altar.y + 16);
       place(walter.current, at.walter.x - 34, at.walter.y - 82);
     };
     fit();
@@ -271,6 +274,9 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
             </span>
           )}
         </button>
+        <div ref={storm} className="absolute h-0 w-0">
+          <StormButton idle={idle && dispatch.hasGeneration} />
+        </div>
         <button
           ref={walter}
           className="pointer-events-auto absolute h-[86px] w-[68px]"

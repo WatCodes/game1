@@ -49,6 +49,9 @@ export function createInitialState(now: number = Date.now()): GameState {
       nextOfferIn: CONFIG.AD_OFFER_GAP_MAX_SECONDS,
       offer: null,
       offerLeft: 0,
+      prize: 0,
+      stormCooldown: 0,
+      crewCooldown: 0,
     },
     grid: { vLevel: 0, aLevel: 0, rLevel: 0 },
     ...defaultTierTwistState(),
@@ -63,7 +66,7 @@ export function createInitialState(now: number = Date.now()): GameState {
     quests: [],
     achievements: [],
     lastSaved: now,
-    stats: { lifetimePower: 0, ascensions: 0, startedAt: now, strikes: 0, sparks: 0, boops: 0, meals: 0 },
+    stats: { lifetimePower: 0, ascensions: 0, startedAt: now, strikes: 0, sparks: 0, boops: 0, meals: 0, adKp: 0 },
     hat: null,
   };
   for (const src of buildSources(0)) s.sources[src.id] = src;

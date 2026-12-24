@@ -8,6 +8,7 @@ import { PatronCard } from './PatronCard';
 import { atEvent, fx } from '../feedback';
 import { FURS, type Fur } from '../world/cat';
 import { Keeper } from './Keeper';
+import { PLAY, useVideo } from '../hooks/useVideo';
 
 const MERCHANT: Fur = { ...FURS[3], hat: 'coins' };
 
@@ -81,6 +82,8 @@ export function ShopPanel() {
   const dispatch = useGame((s) => s.display.dispatch);
   const claimDailyReward = useGame((s) => s.actions.claimDailyReward);
   const buyShopBoost = useGame((s) => s.actions.buyShopBoost);
+  const watchForDaily = useGame((s) => s.actions.watchForDaily);
+  const [watching, watch] = useVideo(watchForDaily, fx.claim);
 
   const dayIdx = shop.canClaimDaily ? shop.streak % 7 : (shop.streak - 1 + 7) % 7;
 
@@ -111,25 +114,31 @@ export function ShopPanel() {
                   color: today ? 'var(--ink)' : claimed ? 'var(--ink)' : last ? '#fff6e6' : 'var(--text-dim)',
                 }}
               >
-                <span className="text-[12px] font-bold leading-none">{claimed && !today ? '✓' : r}</span>
+                <span className="text-[12px] font-bold leading-none">{claimed && !today ? '✓' : `×${r / CONFIG.DAILY_REWARDS[0]}`}</span>
                 <span className="mt-0.5 text-[10px] leading-none opacity-80">{today ? 'Today' : `D${i + 1}`}</span>
               </div>
             );
           })}
         </div>
         {shop.canClaimDaily ? (
-          <button
-            className="btn btn-gold sheen mt-3 w-full pt-3 pb-3.5 font-display text-[18px]"
-            onClick={(e) => {
-              const reward = claimDailyReward();
-              if (reward > 0) fx.claim(atEvent(e), `+${reward} CR`);
-            }}
-          >
-            Claim +{shop.nextReward} CR
-          </button>
+          <div className="mt-3 flex flex-col gap-2">
+            <button className="btn btn-gold sheen w-full pb-3.5 pt-3 font-display text-[18px]" disabled={watching} onClick={watch}>
+              {PLAY}Claim ×{CONFIG.AD_DAILY_MULT}: +{formatShort(shop.nextReward * CONFIG.AD_DAILY_MULT)} CR
+            </button>
+            <button
+              className="btn w-full pb-2.5 pt-2 text-[15px] font-extrabold"
+              disabled={watching}
+              onClick={(e) => {
+                const reward = claimDailyReward();
+                if (reward > 0) fx.claim(atEvent(e), `+${formatShort(reward)} CR`);
+              }}
+            >
+              Just claim +{formatShort(shop.nextReward)} CR
+            </button>
+          </div>
         ) : (
           <p className="mt-2.5 text-center font-body text-[12.5px] text-ink-dim">
-            Claimed. The next tribute arrives after midnight (+{shop.nextReward} CR).
+            Claimed. The next tribute arrives after midnight (+{formatShort(shop.nextReward)} CR).
           </p>
         )}
         <p className="mt-1.5 text-center font-body text-[12.5px] text-ink-dim">

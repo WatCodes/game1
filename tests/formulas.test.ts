@@ -9,6 +9,7 @@ import {
   nextSourceMilestone,
   offlineSeconds,
   prestigeMult,
+  crateSize,
   sourceCost,
   sourceMilestoneCount,
   sourceMilestoneMult,
@@ -193,5 +194,13 @@ describe('formatShort / formatTime', () => {
   it('formats durations', () => {
     expect(formatTime(45)).toBe('45s');
     expect(formatTime(3900)).toBe('1h 5m');
+  });
+});
+
+describe('crateSize', () => {
+  it('is a stretch of the live rate, with a floor', () => {
+    expect(crateSize(12.5, 600, 0)).toBe(7500);
+    expect(crateSize(0, 600, 50)).toBe(50);
+    expect(crateSize(-3, 600, 0)).toBe(0);
   });
 });

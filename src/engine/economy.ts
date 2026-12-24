@@ -229,6 +229,11 @@ export function catchSpark(s: GameState, gold: boolean): { gained: Num; creditsG
   return { gained, creditsGained };
 }
 
+/** CR/s if every Watt were sold at today's price: the yardstick for lump rewards. */
+export function fullSaleRate(s: GameState, mods: ResearchModifiers = researchModifiers(s)): Num {
+  return powerPerSec(s, mods) * gridPrice(s) * mods.creditMult;
+}
+
 /**
  * What an instant altar refill (Spinning Reserve, in the Agora) costs.
  *

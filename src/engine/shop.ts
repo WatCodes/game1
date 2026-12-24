@@ -1,6 +1,7 @@
 import { CONFIG } from '../content/config';
 import type { GameState, Num } from './types';
-import { canAfford } from './formulas';
+import { canAfford, crateSize } from './formulas';
+import { fullSaleRate } from './economy';
 import { boostLengthMult } from './pantheon';
 
 /** Local calendar day, e.g. "2026-7-6" — daily rewards reset at local midnight. */
@@ -21,19 +22,25 @@ export function dailyReward(streak: number): Num {
   return Math.round(table[idx] * (1 + CONFIG.DAILY_STREAK_BONUS * weeks));
 }
 
+/** What a streak day pays this player: minutes of their own output, never less than the table. */
+export function dailyPayout(s: GameState, streak: number): Num {
+  const points = dailyReward(streak);
+  return crateSize(fullSaleRate(s), points * CONFIG.DAILY_SECONDS_PER_POINT, points);
+}
+
 /**
- * Claim today's reward. Consecutive days grow the streak, and a single missed
+ * Claim today's reward, `mult` times over (the video on the tribute card). Consecutive days grow the streak, and a single missed
  * day is forgiven (grace day) — punishing one bad day is how idle games lose
  * players. Two or more missed days reset to day 1.
  */
-export function claimDaily(s: GameState, nowMs: number): Num {
+export function claimDaily(s: GameState, nowMs: number, mult = 1): Num {
   if (!canClaimDaily(s, nowMs)) return 0;
   const yesterday = dayKey(nowMs - 86_400_000);
   const dayBefore = dayKey(nowMs - 2 * 86_400_000);
   const continues = s.daily.lastClaimDay === yesterday || s.daily.lastClaimDay === dayBefore;
   s.daily.streak = continues ? s.daily.streak + 1 : 1;
   s.daily.lastClaimDay = dayKey(nowMs);
-  const reward = dailyReward(s.daily.streak);
+  const reward = dailyPayout(s, s.daily.streak) * mult;
   s.credits += reward;
   return reward;
 }

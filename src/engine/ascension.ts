@@ -17,6 +17,23 @@ export function projectedKp(s: GameState): number {
   return kpGain(s.runPower, getTier(s.tier).kpDivisor);
 }
 
+/**
+ * The title card's video: a share more of the Kardashev Points just earned.
+ * They work like any others but are tallied apart, so the leaderboard can leave
+ * them out. The new Wonder is repriced for them, as `ascend` does for the rest.
+ */
+export function ascendBonus(gained: number): number {
+  return Math.ceil(gained * CONFIG.AD_ASCEND_KP_BONUS);
+}
+export function grantAscendBonus(s: GameState, gained: number): number {
+  const bonus = ascendBonus(gained);
+  if (bonus <= 0) return 0;
+  s.kp += bonus;
+  s.stats.adKp += bonus;
+  s.megaproject.totalCost = buildMegaproject(s.tier, prestigeMult(s.kp)).totalCost;
+  return bonus;
+}
+
 /** CR granted after ascending so the new tier's first purchase is reachable.
  *  (Sources cost CR since the Dispatch Board — seeding Watts would strand you.) */
 function seedCredits(tier: number): number {

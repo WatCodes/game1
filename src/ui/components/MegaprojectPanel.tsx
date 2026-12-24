@@ -1,8 +1,9 @@
 import { useGame } from '../../store/gameStore';
-import { formatPower, formatShort } from '../../engine/format';
+import { formatPower, formatShort, formatTime } from '../../engine/format';
 import { CONFIG } from '../../content/config';
 import { atEvent, fx } from '../feedback';
 import { WonderView } from './WonderView';
+import { PLAY, useVideo } from '../hooks/useVideo';
 
 /**
  * The Wonder pop-up (design 3a) — your signature megaproject, "watch it build"
@@ -23,6 +24,35 @@ function fillLabel(remaining: number, inflowPerSec: number): string {
   if (secs < 90) return `Fills in ~${Math.ceil(secs)}s.`;
   if (secs < 5400) return `Fills in ~${Math.ceil(secs / 60)} min.`;
   return `Fills in ~${(secs / 3600).toFixed(1)} h.`;
+}
+
+/**
+ * A quarter of a stage for a video. Gone when there's nothing left to build in
+ * the open stage, so it never sells work that couldn't be used.
+ */
+function CrewCard() {
+  const work = useGame((s) => s.display.ads.crewWork);
+  const wait = useGame((s) => s.display.ads.crewIn);
+  const watchForCrew = useGame((s) => s.actions.watchForCrew);
+  const [busy, play] = useVideo(watchForCrew, fx.stage);
+  if (work <= 0) return null;
+  return (
+    <div className="card flex items-center gap-3 px-3.5 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="font-display text-[17px]">Hire a crew</div>
+        <p className="text-[13px] leading-snug text-ink-dim">
+          {wait > 0 ? 'On their break. It is a long one.' : `They bring ${formatPower(work)} and get straight to it.`}
+        </p>
+      </div>
+      {wait > 0 ? (
+        <span className="shrink-0 text-[13px] font-extrabold text-ink-dim">{formatTime(wait)}</span>
+      ) : (
+        <button className="btn btn-gold shrink-0 px-3.5 pb-2 pt-1.5 font-display text-[15px]" disabled={busy} onClick={play}>
+          {PLAY ? `${PLAY}Watch` : 'Hire'}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function MegaprojectPanel() {
@@ -126,6 +156,8 @@ export function MegaprojectPanel() {
               </p>
             )}
           </div>
+
+          <CrewCard />
 
           {/* --- authorization: the RP gate --- */}
           {!allAuthorized &&

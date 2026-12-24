@@ -101,6 +101,11 @@ export function kpGain(runPower: Num, kpDivisor: Num): number {
   return Math.floor(CONFIG.KP_GAIN_K * Math.sqrt(runPower / kpDivisor));
 }
 
+/** What an ad's crate holds: `seconds` of a live rate, never less than `floor`. */
+export function crateSize(ratePerSec: Num, seconds: number, floor: Num): Num {
+  return Math.ceil(Math.max(floor, Math.max(0, ratePerSec) * seconds));
+}
+
 /** Seconds of offline progress to credit, clamped to the cap. */
 export function offlineSeconds(elapsedMs: number, capSeconds: number): number {
   return Math.max(0, Math.min(elapsedMs / 1000, capSeconds));

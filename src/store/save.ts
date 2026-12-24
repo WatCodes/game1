@@ -54,7 +54,7 @@ export interface SaveData {
   // Optional on purpose: saves written before 1.0.1 have no `ads` field, and
   // they must keep loading. `hydrate` supplies defaults; `validateSave`
   // deliberately does not require it.
-  ads?: { boostCooldown: number; nextOfferIn: number; offer: AdOfferKind | null; offerLeft: number };
+  ads?: { boostCooldown: number; nextOfferIn: number; offer: AdOfferKind | null; offerLeft: number; stormCooldown?: number; crewCooldown?: number };
   daily: { lastClaimDay: string; streak: number };
   // docs/LEGACY.md (1.0.5). Optional like `ads`: absent on older saves, which
   // hydrate with nothing spent, no gifts, no Patron ads and no quests done.
@@ -65,7 +65,7 @@ export interface SaveData {
   achievements: Id[];
   lastSaved: number;
   // The counts and `hat` arrived after v10 shipped. Optional, so no version bump.
-  stats: { lifetimePower: Num; ascensions: number; startedAt: number; strikes?: number; sparks?: number; boops?: number; meals?: number };
+  stats: { lifetimePower: Num; ascensions: number; startedAt: number; strikes?: number; sparks?: number; boops?: number; meals?: number; adKp?: number };
   hat?: string | null;
 }
 
@@ -236,6 +236,7 @@ export function hydrate(save: SaveData): GameState {
     strikes: level(save.stats.strikes, Number.MAX_SAFE_INTEGER),
     sparks: level(save.stats.sparks, Number.MAX_SAFE_INTEGER),
     boops: level(save.stats.boops, Number.MAX_SAFE_INTEGER),
+    adKp: Math.max(0, finiteOr(save.stats.adKp, 0)),
     meals: level(save.stats.meals, Number.MAX_SAFE_INTEGER),
   };
   s.hat = typeof save.hat === 'string' && HAT_IDS.has(save.hat) ? save.hat : null;
@@ -307,9 +308,12 @@ export function hydrate(save: SaveData): GameState {
    */
   s.ads = {
     boostCooldown: Math.max(0, save.ads?.boostCooldown ?? 0),
-    nextOfferIn: Math.max(0, save.ads?.nextOfferIn ?? CONFIG.AD_OFFER_GAP_MAX_SECONDS),
+    nextOfferIn: Math.min(CONFIG.AD_OFFER_GAP_MAX_SECONDS, Math.max(0, save.ads?.nextOfferIn ?? CONFIG.AD_OFFER_GAP_MAX_SECONDS)),
     offer: null,
     offerLeft: 0,
+    prize: 0,
+    stormCooldown: Math.max(0, finiteOr(save.ads?.stormCooldown, 0)),
+    crewCooldown: Math.max(0, finiteOr(save.ads?.crewCooldown, 0)),
   };
   s.daily = {
     lastClaimDay: typeof save.daily?.lastClaimDay === 'string' ? save.daily.lastClaimDay : '',

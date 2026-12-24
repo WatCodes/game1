@@ -75,6 +75,9 @@ export const CONFIG = {
   // Daily streak calendar: 7-day cycle, +10% per completed week, miss = reset
   DAILY_REWARDS: [50, 75, 100, 150, 200, 300, 500],
   DAILY_STREAK_BONUS: 0.1,
+  // The table is also a time: each point is worth this many seconds of today's
+  // output. A flat 500 CR is a rounding error by the second age.
+  DAILY_SECONDS_PER_POINT: 2,
   ACHIEVEMENT_BONUS: 0.01, // +1% global output per record earned
   // Tutorial gating (docs/TUTORIAL.md). The altar beat is for new players only,
   // and the game keeps no "ever channelled" record, so lifetime power stands in
@@ -96,9 +99,23 @@ export const CONFIG = {
    * nothing may gate progress behind an ad.
    */
   AD_BOOST_COOLDOWN_SECONDS: 1800, // 30 min between free ad-funded boosts
-  AD_OFFER_GAP_MIN_SECONDS: 900, // earliest a fresh offer can surface
-  AD_OFFER_GAP_MAX_SECONDS: 1800, // latest — randomised so it never feels metronomic
-  AD_OFFER_LIFETIME_SECONDS: 120, // an ignored offer withdraws itself rather than nagging
+  // Most visits to an idle game are short. At the old 15 to 30 minutes, many
+  // ended before a single offer had appeared.
+  AD_OFFER_GAP_MIN_SECONDS: 480, // earliest a fresh offer can surface
+  AD_OFFER_GAP_MAX_SECONDS: 840, // latest — randomised so it never feels metronomic
+  AD_OFFER_LIFETIME_SECONDS: 180, // an ignored offer withdraws itself rather than nagging
+  // A crate holds this much of the player's own output (or research) right now,
+  // so it is worth the same to someone in Athens and someone in the Aether.
+  AD_CRATE_SECONDS: 600,
+  AD_CRATE_FLOOR_UNITS: 5, // …and at least this many of the age's first generator
+  AD_SPARK_MULT: 10, // a golden mouse's prize, in all, once its video is watched
+  AD_SPARK_LIFETIME_SECONDS: 45,
+  AD_DAILY_MULT: 2, // the daily tribute, claimed with a video
+  AD_STORM_COOLDOWN_SECONDS: 480, // between ad-called storms (a full altar and a peak)
+  AD_STORM_MAX_CHARGE: 0.5, // only offered while the altar is still a wait away
+  AD_CREW_STAGE_FRACTION: 0.25, // share of a Wonder stage a hired crew builds
+  AD_CREW_COOLDOWN_SECONDS: 900,
+  AD_ASCEND_KP_BONUS: 0.25, // extra Kardashev Points, on the ones just earned. 0.5 cut the whole climb by nearly half
   // The Patron (docs/LEGACY.md): finished ads unlock permanent multipliers.
   PATRON_TIER1_ADS: 10, // ×2 Credits for good
   PATRON_TIER2_ADS: 20, // ×2 Research for good

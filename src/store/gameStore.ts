@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { AdOfferKind, GameState, Id, MegaprojectStage, Num, TradeRecord } from '../engine/types';
-import { canWatchForBoost, claimOffer, clearOffer, grantAdBoost, grantOfferBoost } from '../engine/adOffers';
+import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, TradeRecord } from '../engine/types';
+import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
 import { getTier } from '../content/tiers';
@@ -88,7 +88,7 @@ import {
   stageRpCost,
   stagesCompleted,
 } from '../engine/megaproject';
-import { ascend, canAscend, projectedKp } from '../engine/ascension';
+import { ascendBonus, grantAscendBonus, ascend, canAscend, projectedKp } from '../engine/ascension';
 import { creditOffline, type OfflineSummary } from '../engine/offline';
 import { tick } from '../engine/loop';
 import {
@@ -96,7 +96,7 @@ import {
   buyRpBoost,
   canClaimDaily,
   claimDaily,
-  dailyReward,
+  dailyPayout,
   dayKey,
 } from '../engine/shop';
 import { ACHIEVEMENTS } from '../content/achievements';
@@ -261,7 +261,7 @@ export interface DisplaySnapshot {
   };
   ascend: { can: boolean; projected: number; nextEra: string; nextScale: string };
   dispatch: { charge: number; canFire: boolean; hasGeneration: boolean; peakActive: boolean; peakLeft: number };
-  ads: { canWatch: boolean; cooldownLeft: number; offer: AdOfferKind | null };
+  ads: { canWatch: boolean; cooldownLeft: number; offer: AdOfferKind | null; amount: Num; canStorm: boolean; crewWork: Num; crewIn: number };
   tutorial: ReturnType<typeof tutorialSnapshot>;
   /** Channels fired this session. The altar beat watches it; nothing is saved. */
   dispatchCount: number;
@@ -459,6 +459,10 @@ function buildDisplay(s: GameState): DisplaySnapshot {
       canWatch: s.ads.boostCooldown <= 0,
       cooldownLeft: s.ads.boostCooldown,
       offer: s.ads.offer,
+      amount: s.ads.offer ? offerAmount(s, s.ads.offer) : 0,
+      canStorm: canCallStorm(s),
+      crewWork: crewWork(s),
+      crewIn: s.ads.crewCooldown,
     },
     credits: s.credits,
     boosts: { ...s.boosts },
@@ -572,7 +576,7 @@ function buildShopView(s: GameState): DisplaySnapshot['shop'] {
   return {
     canClaimDaily: claimable,
     streak: s.daily.streak,
-    nextReward: dailyReward(continues ? s.daily.streak + 1 : 1),
+    nextReward: dailyPayout(s, continues ? s.daily.streak + 1 : 1),
     rechargeCost: dispatchRechargeCost(s),
   };
 }
@@ -619,6 +623,8 @@ export interface Cinematic {
   scaleCopy: string;
   kardashevLabel?: string;
   kpGained: number;
+  kpBonus: number; // what the title card's video would add
+  bonusTaken: boolean;
 }
 
 interface GameStore {
@@ -658,8 +664,14 @@ interface GameStore {
     /** CR granted (0 when already claimed today). */
     claimDailyReward: () => number;
     buyShopBoost: (kind: 'power' | 'rp' | 'dispatch') => void;
-    watchAdForBoost: (kind: AdOfferKind) => Promise<void>;
-    acceptAdOffer: () => Promise<void>;
+    watchAdForBoost: (kind: BoostKind) => Promise<void>;
+    /** Resolves true if the reward was paid. */
+    acceptAdOffer: () => Promise<boolean>;
+    /** The placements that live where they're used. Each resolves true if it paid. */
+    watchForDaily: () => Promise<boolean>;
+    watchForStorm: () => Promise<boolean>;
+    watchForCrew: () => Promise<boolean>;
+    watchForAscendBonus: () => Promise<boolean>;
     dismissAdOffer: () => void;
     creditAwayTime: () => void;
     reportSaveFailure: () => void;
@@ -712,7 +724,26 @@ function countFinishedAd(result: RewardResult): void {
   saveToStorage(game);
 }
 
-const boostToast = (kind: AdOfferKind) =>
+/**
+ * Show a video, count it, and `pay` if it earned the reward. `pay` returns false
+ * when there turned out to be nothing to give, so nobody is told otherwise.
+ */
+async function withAd(pay: () => boolean): Promise<boolean> {
+  if (adInFlight) return false;
+  adInFlight = true;
+  try {
+    const result = await showRewardedAd();
+    countFinishedAd(result);
+    if (!shouldGrantReward(result) || !pay()) return false;
+    saveToStorage(game);
+    publishDisplay();
+    return true;
+  } finally {
+    adInFlight = false;
+  }
+}
+
+const boostToast = (kind: BoostKind) =>
   `${kind === 'power' ? 'Power' : 'Research'} ×${CONFIG.BOOST_MULT} for ${Math.round(CONFIG.BOOST_SECONDS / 60)} min`;
 
 /** Ambient toasts fire on state transitions, whether from a buy or a tick. */
@@ -908,6 +939,7 @@ export const useGame = create<GameStore>((set) => {
       catchSparkMouse: (gold) => {
         const result = catchSpark(game, gold);
         if (result) {
+          if (gold) offerSpark(game, result.creditsGained);
           saveToStorage(game);
           refresh();
         }
@@ -935,7 +967,7 @@ export const useGame = create<GameStore>((set) => {
         if (game.tier !== before) {
           const t = getTier(game.tier);
           set({
-            cinematic: { fromTier: before, toTier: game.tier, fromEra, era: t.era, scaleCopy: t.scaleCopy, kardashevLabel: t.kardashevLabel, kpGained: gained },
+            cinematic: { fromTier: before, toTier: game.tier, fromEra, era: t.era, scaleCopy: t.scaleCopy, kardashevLabel: t.kardashevLabel, kpGained: gained, kpBonus: ascendBonus(gained), bonusTaken: false },
           });
           saveToStorage(game);
           refresh();
@@ -944,7 +976,7 @@ export const useGame = create<GameStore>((set) => {
       claimDailyReward: () => {
         const reward = claimDaily(game, Date.now());
         if (reward > 0) {
-          pushToast('info', `Tribute: +${reward} CR`, `${game.daily.streak} day streak`);
+          pushToast('info', `Tribute: +${formatShort(reward)} CR`, `${game.daily.streak} day streak`);
           saveToStorage(game);
           refresh();
         }
@@ -1046,25 +1078,52 @@ export const useGame = create<GameStore>((set) => {
         }
       },
       acceptAdOffer: async () => {
-        if (adInFlight) return;
+        if (adInFlight) return false;
         // Claimed before the ad, so the offer can't expire mid-ad. Dismissing
         // the ad early still withdraws it — declining is never re-prompted.
+        // The amount is read first, because claiming clears a golden mouse's prize.
+        const amount = game.ads.offer ? offerAmount(game, game.ads.offer) : 0;
         const kind = claimOffer(game);
-        if (!kind) return;
+        if (!kind) return false;
         adInFlight = true;
         refresh();
         try {
           const result = await showRewardedAd();
           countFinishedAd(result);
-          if (!shouldGrantReward(result)) return;
-          grantOfferBoost(game, kind);
-          pushToast('info', boostToast(kind));
+          if (!shouldGrantReward(result)) return false;
+          grantOffer(game, kind, amount);
+          if (isBoost(kind)) pushToast('info', boostToast(kind));
+          else pushToast('info', `+${formatShort(amount)} ${kind === 'research' ? 'RP' : 'CR'}`, kind === 'spark' ? 'A golden mouse, paid again' : 'Delivered by Hermes');
           saveToStorage(game);
           refresh();
+          return true;
         } finally {
           adInFlight = false;
         }
       },
+      watchForDaily: () =>
+        withAd(() => {
+          const reward = claimDaily(game, Date.now(), CONFIG.AD_DAILY_MULT);
+          if (reward <= 0) return false;
+          pushToast('info', `Tribute ×${CONFIG.AD_DAILY_MULT}: +${formatShort(reward)} CR`, `${game.daily.streak} day streak`);
+          return true;
+        }),
+      // The peak that follows announces itself (see detectTransitions).
+      watchForStorm: () => withAd(() => callStorm(game)),
+      watchForCrew: () =>
+        withAd(() => {
+          if (!hireCrew(game)) return false;
+          pushToast('info', 'The crew did their bit', 'They want it known that they also napped');
+          return true;
+        }),
+      watchForAscendBonus: () =>
+        withAd(() => {
+          const { cinematic } = useGame.getState();
+          if (!cinematic || cinematic.bonusTaken) return false;
+          grantAscendBonus(game, cinematic.kpGained);
+          set({ cinematic: { ...cinematic, bonusTaken: true } });
+          return true;
+        }),
       dismissAdOffer: () => {
         clearOffer(game);
         refresh();

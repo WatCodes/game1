@@ -2,11 +2,14 @@ export type Num = number; // swap-point for break_infinity.js later
 export type Id = string;
 
 /**
- * What a rewarded ad can be traded for. Each maps to a boost the player could
- * otherwise buy with Credits, so an ad is a shortcut rather than an exclusive —
- * nothing is locked behind watching one.
+ * What a rewarded ad can be traded for: a timed boost, or a crate of minutes
+ * already earned. All of it can be had without an ad, so watching one is a
+ * shortcut rather than an exclusive — nothing is locked behind it.
  */
-export type AdOfferKind = 'power' | 'rp';
+export type BoostKind = 'power' | 'rp';
+export type CrateKind = 'credits' | 'research';
+/** `spark`: a caught golden mouse, offering to pay again. Never rolled at random. */
+export type AdOfferKind = BoostKind | CrateKind | 'spark';
 
 export interface PowerSource {
   id: Id;
@@ -185,6 +188,9 @@ export interface GameState {
     nextOfferIn: number; // seconds until the next offer surfaces
     offer: AdOfferKind | null; // what is currently on the table, if anything
     offerLeft: number; // seconds before an ignored offer withdraws itself
+    prize: Num; // what a `spark` offer pays; 0 otherwise
+    stormCooldown: number; // seconds until an ad can call the next storm
+    crewCooldown: number; // seconds until an ad can hire the next Wonder crew
   };
   daily: { lastClaimDay: string; streak: number }; // local YYYY-MM-DD
   // docs/LEGACY.md — everything below survives ascension.
@@ -202,6 +208,7 @@ export interface GameState {
     strikes: number; // altar fired
     sparks: number; // spark mice caught
     boops: number; // cats petted
+    adKp: number; // Kardashev Points that came from ads, kept off the leaderboard
     meals: number; // bowls filled
   };
   /** What Walter is wearing (content/wardrobe.ts), or null. Purely cosmetic. */

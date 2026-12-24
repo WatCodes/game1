@@ -18,7 +18,8 @@ const whole = (n: number): number =>
 
 export function leaderboardScores(s: GameState): LeaderboardScores {
   return {
-    [CONFIG.LEADERBOARD_KP_ID]: whole(s.kp),
+    // Points an ad paid for don't count, or the board could be bought.
+    [CONFIG.LEADERBOARD_KP_ID]: whole(s.kp - s.stats.adKp),
     // The tier, not stats.ascensions: they agree in play, and the tier is what
     // the game shows ("Age of Dominion"), so the board can't disagree with it.
     [CONFIG.LEADERBOARD_ASCENSION_ID]: whole(s.tier),

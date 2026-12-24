@@ -46,6 +46,37 @@ the store's `countFinishedAd`.
   Agreement, banking and tax forms in App Store Connect (account-holder steps)
   and a StoreKit plugin. Add as a separate release once those exist.
 
+## 2b. Hermes's offers
+
+`engine/adOffers.ts`, `ui/components/AdOfferCard.tsx`. A card in the courtyard every
+8 to 14 minutes of play, gone after 3 if ignored. It pays one of:
+
+- **A crate:** ten minutes of the player's own output (sold at today's price) or
+  research, handed over now. Priced from the live rate, so it is worth the same share
+  to everyone; right after an ascension it falls back to five of the age's first
+  generator. Research is not offered once the Lab is finished.
+- **The shop's boost:** ×2 power or research for 15 minutes, only when the shared
+  30-minute boost cooldown is clear.
+
+Five more videos live where they are useful (Wyatt's call, 2026-12-23):
+
+| Where | Pays | Limit |
+|---|---|---|
+| A caught golden mouse (same card) | makes the catch worth ×10 | per golden mouse |
+| Daily tribute (Agora) | ×2; the tribute itself now scales with output | once a day |
+| The altar, after a strike | a full charge and a ×3 peak | every 8 min |
+| The Wonder | a quarter of a stage, never past the open one | every 15 min |
+| The ascension card | +25% of the Kardashev Points just earned | per ascension |
+
+Rules: say exactly what the video pays before it plays; declining is always as easy;
+nothing appears under a finger mid-tap (accidental taps break AdMob policy), so the
+card waits while a sheet is open and the altar's button waits 1.8 s. Ad-earned KP
+work like any others but are tallied in `stats.adKp` and left off the leaderboard.
+
+**Measured (greedy bot, no offline time), T8 reached at:** no ads 6h00m; every spot
+but the ascension bonus 4h24m; all of them 3h45m, about 70 videos. At +50% the bonus
+alone took it to 3h14m, which is why it is 25%.
+
 ## 3. The quest chain
 
 `content/quests.ts`, `engine/quests.ts`, `ui/components/ObjectiveStrip.tsx`.

@@ -193,7 +193,7 @@ export default function App() {
       <Toasts hold={modalOpen || !introDone} high={!!panel && panel !== 'sources'} />
       {/* Below the modals in the stack on purpose — an optional offer must never
           sit on top of the away summary, an ascension, or the intro. */}
-      <AdOfferCard />
+      <AdOfferCard hold={!!panel || tutorialBlocked} />
       <OfflineModal />
       <AscensionOverlay />
       {newsOpen && <WhatsNew onClose={() => setNews(false)} />}

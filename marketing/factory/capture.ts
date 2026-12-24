@@ -33,7 +33,7 @@ const VIEW = { width: 432, height: 768 };
 const SCALE = 2.5;
 
 /** A save for `tier`, with `owned` of each of the first `kinds` generators. */
-function saveFor(tier: number, opts: { owned?: number; kinds?: number; credits?: number; kp?: number; complete?: boolean; gridHeadroom?: number } = {}): SaveData {
+export function saveFor(tier: number, opts: { owned?: number; kinds?: number; credits?: number; kp?: number; complete?: boolean; gridHeadroom?: number } = {}): SaveData {
   const s = createInitialState(Date.now());
   const save = serialize(s);
   save.tier = tier;

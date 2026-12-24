@@ -3,6 +3,7 @@ import { useGameTick } from './hooks/useGameTick';
 import { useGame } from '../store/gameStore';
 import { prime, setHum, setMusicAge } from './audio';
 import { gatherAdConsent, initAds } from '../platform/ads';
+import { onBackButton } from '../platform/backButton';
 import { authenticateGameCenter, submitScores } from '../platform/gameCenter';
 import { leaderboardScores } from '../engine/leaderboards';
 import { game } from '../store/gameStore';
@@ -79,7 +80,8 @@ export default function App() {
   // button for VoiceOver's sake shouldn't draw a box round it.
   useEffect(() => {
     const mark = (on: boolean) => () => document.documentElement.classList.toggle('keys', on);
-    const on = mark(true);
+    // A key somebody pressed, not the Escape that Android's back button stands in for.
+    const on = (e: KeyboardEvent) => e.isTrusted && mark(true)();
     const off = mark(false);
     window.addEventListener('keydown', on);
     window.addEventListener('pointerdown', off);
@@ -88,6 +90,8 @@ export default function App() {
       window.removeEventListener('pointerdown', off);
     };
   }, []);
+
+  useEffect(() => onBackButton(), []);
 
   useEffect(() => {
     const start = () => prime();

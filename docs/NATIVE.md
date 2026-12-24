@@ -301,3 +301,32 @@ progression.
   the App Store page changes only when a new version ships.
 - ASO: title, subtitle, keywords, screenshots. Take screenshots on a fresh save
   so the **Athens** tier-0 world and the intro are what people see.
+
+## 7. Android (set up 2026-12-23)
+
+`android/` is committed: its own AdMob App ID, portrait lock, adaptive icon and
+launch icon (`npm run icons`), and `FeedbackPlugin.java` (vibration, Play rating
+prompt), the twin of the Swift one. Game Center has no Android half yet.
+
+```bash
+export JAVA_HOME=~/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+export ANDROID_HOME=~/Library/Android/sdk
+npm run build && npx cap sync android
+cd android && ./gradlew assembleDebug    # installable test APK
+cd android && ./gradlew bundleRelease    # the .aab for Google Play
+```
+
+- **Signing.** Play only accepts a signed bundle. Make an upload key once
+  (`keytool -genkeypair -keystore ~/electric-cats-upload.jks -alias upload -keyalg RSA
+  -keysize 2048 -validity 10000`), then `android/keystore.properties` with `storeFile`,
+  `storePassword`, `keyAlias=upload`. Both are gitignored. Back the key up.
+- `versionCode` in `android/app/build.gradle` is kept level with the iOS build number.
+- **Ad ID and Topics permissions are removed** in the manifest, to match the privacy
+  policy. Answer "No" to the advertising ID question in Play Console.
+- **No service worker in the apps** (`src/platform/offline.ts`). Android can run one,
+  and it kept serving the previous version after an update.
+- **Back button:** `src/platform/backButton.ts` closes the top sheet, or leaves the app.
+- **Consent:** AdMob has no EEA/UK message for the *Android* app yet. Publish one
+  before offering it there.
+- Tested on the emulator (`ec34`, Android 14, WebView 113): intro, altar, vibration
+  call, back button, away time, and one rewarded test ad paid out. Not on a real phone.

@@ -16,6 +16,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: null, // src/platform/offline.ts does it, on the web only
       workbox: {
         /**
          * The default glob omits fonts, so an offline launch fell back to Georgia

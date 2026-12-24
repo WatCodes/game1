@@ -55,7 +55,9 @@ export function platformName(): 'ios' | 'android' | 'web' {
  * docs/NATIVE.md's "works with none of the native packages installed" claim now
  * carries a caveat.
  */
+const registered = new Map<string, unknown>(); // Capacitor complains about a second registration
 export function nativePlugin<T>(name: string): T | null {
   if (!isNative()) return null;
-  return registerPlugin<T>(name);
+  if (!registered.has(name)) registered.set(name, registerPlugin(name));
+  return registered.get(name) as T;
 }

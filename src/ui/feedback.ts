@@ -1,6 +1,6 @@
 import { sfx, type Sfx } from './audio';
 import { burst, coins, confetti } from './fxlayer';
-import { nativePlugin, platformName } from '../platform/native';
+import { nativePlugin } from '../platform/native';
 
 /**
  * Feedback for player actions: one call per action plays its sound, buzzes the
@@ -8,9 +8,8 @@ import { nativePlugin, platformName } from '../platform/native';
  * here so the three never drift apart, and so the toast system no longer
  * decides what an action sounds like (Codex audit #58).
  *
- * Haptics use the app's own `Feedback` plugin when present (iOS); everywhere
- * else — the web build, or a binary built before that plugin existed — they
- * quietly do nothing. Nothing here affects the game: it is all presentation.
+ * Haptics use the app's own `Feedback` plugin (Swift on iOS, Java on Android);
+ * on the web they quietly do nothing. Nothing here affects the game: it is all presentation.
  */
 
 type Impact = 'light' | 'medium' | 'heavy' | 'soft' | 'rigid';
@@ -21,7 +20,7 @@ interface FeedbackPlugin {
 }
 
 let haptics: FeedbackPlugin | null | undefined;
-const plugin = () => (haptics ??= platformName() === 'ios' ? nativePlugin<FeedbackPlugin>('Feedback') : null);
+const plugin = () => (haptics ??= nativePlugin<FeedbackPlugin>('Feedback'));
 const impact = (style: Impact) => void plugin()?.impact({ style }).catch(() => {});
 const success = () => void plugin()?.notification({ type: 'success' }).catch(() => {});
 

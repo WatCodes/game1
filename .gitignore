@@ -10,8 +10,12 @@ coverage/
 #
 # ios/ is now COMMITTED: App/App/Info.plist carries the AdMob
 # GADApplicationIdentifier by hand, which a fresh `cap add ios` would not
-# recreate. android/ has no hand-edited config yet, so it stays generated.
-android/
+# recreate. android/ is committed too, for its own App ID, icons and plugins.
+
+# Signing keys never go in git. Losing or leaking one is a real problem.
+*.jks
+*.keystore
+keystore.properties
 
 # Video factory working files (docs/MARKETING_FACTORY.md)
 marketing/out/

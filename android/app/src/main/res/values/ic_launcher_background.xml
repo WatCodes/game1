@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The navy of the header (bg in tokens.css). -->
+    <color name="splash_background">#16244A</color>
+</resources>

@@ -79,12 +79,62 @@ const art = await page.evaluate(`(async () => {
     x.scale(13.2, 13.2);
     C.catFront(x, C.WALTER_FUR, { t: 1.2, side: -1 });
   });
+  // Android's adaptive icon: two layers of 108dp, of which the launcher cuts out
+  // whatever shape it likes from the middle 72 and promises only the middle 66.
+  const layer = (paint) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 432;
+    const x = c.getContext('2d');
+    x.scale(432 / 108, 432 / 108);
+    paint(x);
+    return c;
+  };
+  const back = layer((x) => {
+    const g = x.createLinearGradient(0, 18, 0, 90);
+    g.addColorStop(0, '#2f7fe0');
+    g.addColorStop(1, '#6fd0f5');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 108, 108);
+    rays(x, 54, 57, 14, 90, 'rgba(255,255,255,.13)');
+  });
+  const front = layer((x) => {
+    x.save();
+    x.translate(68, 48);
+    x.rotate(0.12);
+    x.scale(0.68, 0.68);
+    I.boltPath(x, 1.1);
+    I.ink(x, '#ffce2e', 2.4);
+    x.restore();
+    x.translate(50, 88);
+    x.scale(0.82, 0.82);
+    C.catFront(x, C.WALTER_FUR, { t: 1.2, side: -1 });
+  });
+  const at = (src, n, round) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d');
+    if (round) {
+      x.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2);
+      x.clip();
+    }
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(src, 0, 0, n, n);
+    return c;
+  };
   const png = (c) => c.toDataURL('image/png').split(',')[1];
   // The big icon leaves as raw pixels: see rgbPng.
   const raw = icon(1024).getContext('2d').getImageData(0, 0, 1024, 1024).data;
   let bytes = '';
   for (let i = 0; i < raw.length; i += 32768) bytes += String.fromCharCode(...raw.subarray(i, i + 32768));
-  return { splash: png(splash), icon1024: btoa(bytes), icon512: png(icon(512)), icon192: png(icon(192)) };
+  const big = icon(1024);
+  const android = [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]].map(([name, k]) => ({
+    name,
+    ic_launcher: png(at(big, 48 * k)),
+    ic_launcher_round: png(at(big, 48 * k, true)),
+    ic_launcher_foreground: png(at(front, 108 * k)),
+    ic_launcher_background: png(at(back, 108 * k)),
+  }));
+  return { android, splash: png(splash), icon1024: btoa(bytes), icon512: png(icon(512)), icon192: png(icon(192)) };
 })()`);
 await browser.close();
 
@@ -128,4 +178,8 @@ const splash = Buffer.from(art.splash, 'base64');
 save('assets/splash.png', splash);
 for (const scale of [1, 2, 3]) {
   for (const tail of ['', '-dark']) save(`${xcassets}/Splash.imageset/Default@${scale}x~universal~anyany${tail}.png`, splash);
+}
+
+for (const { name, ...files } of art.android) {
+  for (const [file, data] of Object.entries(files)) save(`android/app/src/main/res/mipmap-${name}/${file}.png`, Buffer.from(data, 'base64'));
 }

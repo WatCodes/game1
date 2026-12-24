@@ -24,6 +24,12 @@ const config = {
     backgroundColor: '#16244a',
   },
   plugins: {
+    // Android 15 draws every app edge to edge. This hands the page its safe-area
+    // insets, the same env() values iOS gives it.
+    SystemBars: {
+      style: 'DARK',
+      initialViewportFitValueHint: 'cover',
+    },
     // The header is dark, so the status bar needs LIGHT glyphs. Capacitor's
     // naming describes the background: Style.Dark means "light text, for dark
     // backgrounds". Ignored unless @capacitor/status-bar is installed

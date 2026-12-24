@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './ui/App';
+import { setUpOfflineCache } from './platform/offline';
 
 /**
  * Fonts are BUNDLED, not fetched: launched without a signal, a native app that
@@ -16,6 +17,8 @@ import '@fontsource/nunito/latin-800.css';
 import '@fontsource/nunito/latin-900.css';
 
 import './ui/theme/index.css';
+
+setUpOfflineCache();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

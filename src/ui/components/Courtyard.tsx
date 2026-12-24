@@ -81,7 +81,8 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
         if (el) Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
       };
       place(altar.current, at.altar.x - 46, at.altar.y - 142);
-      place(storm.current, at.altar.x, at.altar.y + 16);
+      // Below the altar's own label: the bolt is ready again well before this goes.
+      place(storm.current, at.altar.x, at.altar.y + 50);
       place(walter.current, at.walter.x - 34, at.walter.y - 82);
     };
     fit();

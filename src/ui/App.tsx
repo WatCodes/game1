@@ -193,7 +193,7 @@ export default function App() {
         />
       </div>
 
-      <TutorialLayer blocked={tutorialBlocked} />
+      <TutorialLayer blocked={tutorialBlocked} sheetOpen={panel === 'sources'} />
       <Toasts hold={modalOpen || !introDone} high={!!panel && panel !== 'sources'} />
       {/* Below the modals in the stack on purpose — an optional offer must never
           sit on top of the away summary, an ascension, or the intro. */}

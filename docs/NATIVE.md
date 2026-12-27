@@ -275,7 +275,7 @@ The grant rule lives in `shouldGrantReward` (`src/platform/ads.ts`) and is unit
 tested:
 
 - watched it → grant
-- **ads unavailable** (web/PWA, plugin missing, no fill, offline) → **grant anyway**
+- **ads unavailable** (web/PWA, plugin missing, no fill, offline, or nothing loaded in 20 s) → **grant anyway**
 - dismissed it early → withhold
 
 A player on the browser build must never be worse off than one on native. Only a

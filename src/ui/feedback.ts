@@ -65,6 +65,8 @@ const BUY_RUN_MS = 1200;
 const play = (kind: Sfx, step?: number) => sfx(kind, step);
 
 export const fx = {
+  /** Just the buzz, for the Catapult, which brings its own sound (hype.ts). */
+  buzz: impact,
   /** A source bought. `text` is the gain, e.g. "+1.2 kW/s". */
   buy(at?: At, text?: string) {
     const now = Date.now();

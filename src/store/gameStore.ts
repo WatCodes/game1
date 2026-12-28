@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, TradeRecord } from '../engine/types';
+import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, PendingLaunch, TradeRecord } from '../engine/types';
 import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
@@ -94,10 +94,12 @@ import {
   buyLaunch,
   crewMult,
   energyOf,
-  launch,
   launchPrice,
   managersOn,
   postManager,
+  scoreCheck,
+  settleLaunch,
+  startLaunch,
   wakeCat,
   type LaunchResult,
   type WakeResult,
@@ -711,10 +713,13 @@ interface GameStore {
     toggleAutomation: (id: Id) => void;
     wakeCat: (slot: number) => WakeResult;
     postManager: (slot: number, id: Id | null) => void;
-    launchCatapult: (grade: number) => LaunchResult | null;
+    /** One launch, start to finish: pay and roll, score each skill check, collect. */
+    startLaunch: () => PendingLaunch | null;
+    scoreCheck: (grade: number) => void;
+    settleLaunch: () => LaunchResult | null;
     buyLaunch: () => boolean;
     /** Preview builds only — see CrewPanel. */
-    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'unlock') => void;
+    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend') => void;
     buyGridLane: (lane: GridLane) => void;
     buyResearchNode: (id: Id) => boolean;
     buyPantheonGift: (id: Id) => boolean;
@@ -904,6 +909,9 @@ export function publishDisplay(): void {
   useGame.setState({ display: next });
 }
 
+/** Preview builds: the next launch rolls the best there is. */
+let previewRig = false;
+
 export const useGame = create<GameStore>((set) => {
   const refresh = publishDisplay;
 
@@ -936,9 +944,21 @@ export const useGame = create<GameStore>((set) => {
         refresh();
         if (id) pushToast('info', `${MANAGER_BY_ID[id].name} is on the job`, `Running the ${Object.values(game.sources)[slot].name}`);
       },
-      launchCatapult: (grade) => {
-        const result = launch(game, grade, restedIncome(game));
-        // Saved before the animation: closing the app mid-flight loses nothing.
+      startLaunch: () => {
+        const pending = startLaunch(game, previewRig ? () => 1 : undefined);
+        if (pending) {
+          previewRig = false;
+          saveToStorage(game);
+          refresh();
+        }
+        return pending;
+      },
+      scoreCheck: (grade) => {
+        scoreCheck(game, grade);
+        saveToStorage(game);
+      },
+      settleLaunch: () => {
+        const result = settleLaunch(game, restedIncome(game));
         if (result) {
           saveToStorage(game);
           refresh();
@@ -956,7 +976,10 @@ export const useGame = create<GameStore>((set) => {
       previewTool: (kind) => {
         if (kind === 'launches') game.crew.launches += 10;
         if (kind === 'credits') game.credits += Math.max(500, restedIncome(game) * 600);
-        if (kind === 'unlock') game.stats.lifetimePower = Math.max(game.stats.lifetimePower, CREW.UNLOCK_POWER);
+        if (kind === 'legend') {
+          previewRig = true;
+          game.crew.launches += 1;
+        }
         if (kind === 'tired') Object.keys(game.sources).forEach((_, slot) => (game.crew.energy[slot] = 0));
         refresh();
       },
@@ -1343,3 +1366,13 @@ export const useGame = create<GameStore>((set) => {
     },
   };
 });
+
+// The app was closed with an urn in the air. It came down anyway.
+if (game.crew.pending) {
+  const landed = settleLaunch(game, restedIncome(game));
+  if (landed) {
+    saveToStorage(game);
+    publishDisplay();
+    pushToast('info', `${MANAGER_BY_ID[landed.managerId].name} landed without you`, 'Your last launch finished. Give them a job');
+  }
+}

@@ -1,4 +1,4 @@
-import { CREW, RARITIES, ZONES } from '../../content/crew';
+import { CREW, GRADES, RARITIES, ZONES } from '../../content/crew';
 import { cloud, cypress, olive, sail, sun } from './ages';
 import { CALM, catFront, FURS, type Fur } from './cat';
 import { RARITY_COLOR } from './heroes';
@@ -10,9 +10,11 @@ import { boltPath, clamp, ell, hash, ink, INK, lerp, lightningPath, poly, rand, 
  * is laid out in metres, so the scenery, the gates and the distance readout
  * can't disagree about where the urn is.
  */
-export interface Particle { x: number; y: number; vx: number; vy: number; r: number; life: number; color: string; trail?: boolean }
+export interface Particle { x: number; y: number; vx: number; vy: number; r: number; life: number; color: string; shape: 'dot' | 'shard'; trail?: boolean }
+/** A ring that spreads from a hit. */
+export interface Wave { x: number; y: number; color: string; size: number; t: number }
 export interface Shot {
-  phase: 'aim' | 'loose' | 'fly' | 'open' | 'card';
+  phase: 'wind' | 'hold' | 'fly' | 'roll' | 'open' | 'card';
   t: number; // seconds into the phase
   x: number; // metres travelled
   dx: number; // metres moved this frame
@@ -23,10 +25,20 @@ export interface Shot {
   popped: boolean;
   zone: number; // where the urn will crack open
   speed: number;
+  climb: number; // height gained per second, for the angle of the flames
+  charge: number; // wind-ups done, 0..3, eased: storm, crowd and sparks follow it
+  heat: number; // luck, 0..1: the flames follow it
+  ring: number | null; // seconds until impact, while a tap would count
+  squash: number;
+  cracks: number; // 0..1
+  strike: number; // a lightning bolt on the catapult, fading
+  zoom: number;
+  dim: number; // 0..1: the world steps back
   shake: number;
   flash: number;
   flashColor: string;
   parts: Particle[];
+  waves: Wave[];
 }
 
 export const LAUNCH_W = 390;
@@ -46,6 +58,12 @@ const LOOK = [
 
 const mix = (a: string, b: string, t: number): string =>
   `rgb(${[1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t))).join()})`;
+/** Like `mix`, for a colour that has already been mixed. */
+const mixRgb = (a: string, b: string, t: number): string => {
+  const v = a.match(/\d+/g)!.map(Number);
+  return `rgb(${[1, 3, 5].map((i, k) => Math.round(lerp(v[k], parseInt(b.slice(i, i + 2), 16), t))).join()})`;
+};
+const ease = (t: number) => 1 - (1 - clamp(t)) ** 3;
 const box = (c: C2D, fill: string | CanvasGradient, x: number, y: number, w: number, h: number) => {
   c.fillStyle = fill;
   c.fillRect(x, y, w, h);
@@ -228,12 +246,19 @@ function urn(c: C2D, x: number, y: number, s: number, rot: number, cracks: numbe
   boltPath(c, 0.33);
   ink(c, '#ffce2e', 2.2);
   c.restore();
-  if (cracks > 0) {
-    const pts = [[-25, -2], [-14, 8], [-6, -7], [4, 7], [13, -8], [25, 3]].slice(0, 2 + cracks * 2);
-    strokePts(c, pts, 7, INK);
-    strokePts(c, pts, 3.4, '#fffbe0');
-  }
-  if (cracks > 1) { // somebody's awake in there
+  const lines = [
+    [[-25, -2], [-14, 8], [-6, -7], [4, 7], [13, -8], [25, 3]],
+    [[-6, -7], [-10, -20], [-2, -29]],
+    [[4, 7], [0, 17], [8, 28]],
+    [[-14, 8], [-19, 18], [-12, 27]],
+  ];
+  lines.forEach((pts, i) => {
+    const n = Math.ceil(clamp(cracks * 4 - i) * pts.length);
+    if (n < 2) return;
+    strokePts(c, pts.slice(0, n), 7, INK);
+    strokePts(c, pts.slice(0, n), 3.4, '#fffbe0');
+  });
+  if (cracks > 0.4) { // somebody's awake in there
     const b = t % 1.6 < 0.12 ? 0.15 : 1;
     for (const k of [-1, 1]) {
       ell(c, k * 6.5, -19, 4.4, 4.6 * b);
@@ -246,8 +271,16 @@ function urn(c: C2D, x: number, y: number, s: number, rot: number, cracks: numbe
   c.restore();
 }
 
-/** The way into each zone, with its name on. */
-function gate(c: C2D, x: number, y: number, k: number) {
+/** The way into each zone, with its name on. `whole`: nobody has been through it yet. */
+function gate(c: C2D, x: number, y: number, k: number, whole: boolean) {
+  if (whole) { // a wall of light from the floor to the sky
+    c.globalAlpha = 0.5;
+    box(c, RARITY_COLOR[k as 0 | 1 | 2 | 3], x - 26, -400, 52, y + 400);
+    c.globalAlpha = 0.85;
+    box(c, '#fff', x - 26, -400, 7, y + 400);
+    fillPoly(c, '#fff', [x - 8, y, x + 6, y, x + 22, -400, x + 8, -400]);
+    c.globalAlpha = 1;
+  }
   for (const o of [-60, 60]) {
     rr(c, x + o - 11, y - 196, 22, 198, 3);
     ink(c, '#fff6e2');
@@ -266,10 +299,73 @@ function gate(c: C2D, x: number, y: number, k: number) {
   c.fillText(ZONES[k], x, y - 214);
 }
 
+/** Fire off the back of the urn, longer and hotter with luck. */
+function flames(c: C2D, x: number, y: number, s: Shot, now: number) {
+  const angle = -Math.atan2(s.climb, Math.max(200, s.speed * PX)); // the way it came
+  const len = (60 + s.heat * 190) * (0.9 + 0.1 * Math.sin(now * 50));
+  const cols = s.heat > 0.75 ? ['#ffce2e', '#fff3b0', '#fff'] : s.heat > 0.4 ? ['#f0703c', '#ffce2e', '#fff3b0'] : ['#4fc3f2', '#a9ecf5', '#fff'];
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  cols.forEach((col, i) => {
+    const w = (34 + s.heat * 14) * (1 - i * 0.27);
+    const l = len * (1 - i * 0.24);
+    c.beginPath();
+    c.moveTo(8, -w);
+    for (let k = 1; k <= 3; k++) { // tongues
+      const ty = lerp(-w, w, (k - 0.5) / 3);
+      const tip = l * (k === 2 ? 1 : 0.68) * (0.86 + 0.14 * Math.sin(now * 38 + k * 2 + i));
+      c.quadraticCurveTo(-tip * 0.5, lerp(-w, w, (k - 1) / 3) * 1.05, -tip, ty * 0.8);
+      c.quadraticCurveTo(-tip * 0.45, ty, k === 3 ? 8 : -l * 0.28, lerp(-w, w, k / 3));
+    }
+    c.closePath();
+    if (i === 0) ink(c, col);
+    else {
+      c.fillStyle = col;
+      c.fill();
+    }
+  });
+  c.restore();
+}
+
+/** Tap when the moving ring meets the still one. */
+function ring(c: C2D, x: number, y: number, left: number) {
+  const hot = Math.abs(left) < GRADES[0].seconds;
+  const color = hot ? '#ffce2e' : left < GRADES[2].seconds ? '#ff8a55' : '#fff';
+  const still = 46;
+  const circle = (r: number, w: number, col: string) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.lineWidth = w;
+    c.strokeStyle = col;
+    c.stroke();
+  };
+  circle(still, 15, INK);
+  circle(still, 8, hot ? '#fff' : '#ffce2e');
+  const r = still + Math.max(0, left) * 190;
+  circle(r, 17, INK);
+  circle(r, 10, color);
+}
+
+/** The city turns out to watch, more of it with every good pull. */
+function crowd(c: C2D, x: number, y: number, s: Shot, now: number) {
+  for (let i = 0; i < 11; i++) {
+    const up = clamp(s.charge * 3.7 - i);
+    if (up <= 0) continue;
+    const beat = Math.abs(Math.sin(now * 6.9 + (i % 3) * 0.5)) * 13 * clamp(s.charge / 2);
+    c.save();
+    c.translate(x + ((i * 137) % 400) - 60, y + 66 * (1 - up) - beat + (i % 2) * 7);
+    c.scale(0.72, 0.72);
+    catFront(c, FURS[(i * 5) % FURS.length], { t: now + i, face: { ...CALM, lookY: -0.4, happy: s.charge > 1.4 && i % 3 !== 0, shock: s.phase === 'hold' && i % 3 === 0 ? 0.8 : 0 }, side: i % 2 ? 1 : -1 });
+    c.restore();
+  }
+}
+
 let bolt: number[][] = [];
 let boltAt = -1;
+let struck: number[][] = [];
 
-/** `lift` raises the scene clear of the meter while aiming. `fur` is Walter as dressed today. */
+/** `lift` raises the scene clear of the meter while winding up. `fur` is Walter as dressed today. */
 export function drawLaunch(c: C2D, H: number, s: Shot, now: number, dt: number, calm: boolean, lift: number, fur: Fur): void {
   const W = LAUNCH_W;
   const { urnX, r } = stage(H);
@@ -278,21 +374,59 @@ export function drawLaunch(c: C2D, H: number, s: Shot, now: number, dt: number, 
   const next = Math.min(3, z + 1);
   const L = CREW.ZONE_LENGTH;
   const blend = clamp((s.x - (z + 1) * L + 50) / 50);
-  const tone = (i: number) => mix(LOOK[z][i], LOOK[next][i], blend);
+  const storm = clamp(s.charge / 3) * 0.92 * clamp(1 - s.x / 90);
+  const tone = (i: number) => {
+    const day = mix(LOOK[z][i], LOOK[next][i], blend);
+    return storm > 0 && i !== 2 && i !== 3 ? mixRgb(day, LOOK[2][i], storm) : storm > 0 ? mixRgb(day, '#7a6a94', storm * 0.6) : day;
+  };
+  const sx = (m: number) => urnX + (m - s.x) * PX;
+  const held = s.phase === 'wind' || s.phase === 'hold';
+  const home = sx(0) - 40;
+  const rest = s.phase === 'open';
+  const grow = rest ? 1 + 1.7 * ease(s.t / 0.5) : 1;
+  const strain = held ? -0.09 * s.charge : 0;
+  const land: [number, number] = [urnX, ground - 28 - s.h];
+  const [ux, uy] = held
+    ? cup(s.arm + strain, home, ground + 8)
+    : rest
+      ? [lerp(land[0], W / 2, ease(s.t / 0.5)), lerp(land[1], H * 0.46, ease(s.t / 0.5))]
+      : s.phase === 'fly' && s.x < 40 ? [lerp(home + 60, urnX, clamp(s.t * 3)), land[1]] : land;
+
   c.save();
-  if (s.shake > 0 && !calm) c.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+  box(c, INK, 0, 0, W, H);
+  if (s.shake > 0 && !calm) {
+    c.translate(Math.sin(now * 91) * s.shake * 0.5, Math.cos(now * 77) * s.shake * 0.5);
+    c.rotate(Math.sin(now * 63) * s.shake * 0.0009);
+  }
+  if (s.zoom !== 1) { // on Walter while he waits, otherwise on the urn
+    const [zx, zy] = s.phase === 'hold' ? [home + 70, ground - 50] : [ux, clamp(uy, H * 0.25, ground)];
+    c.translate(zx, zy);
+    c.scale(s.zoom, s.zoom);
+    c.translate(-zx, -zy);
+  }
 
   const sky = c.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, tone(0));
   sky.addColorStop(1, tone(1));
-  box(c, sky, -20, -20, W + 40, H + 40);
-  if (z !== 2) sun(c, W * 0.8, Math.max(150, ground * 0.32), z === 3 ? 38 : 26, '#fff2b0', z === 3 ? '#ffce2e' : '#ffe27a', now);
-  const drift = s.x * PX * 0.15 + now * 8;
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 157 - drift) % 560 + 560) % 560 - 80;
-    cloud(c, x, ground * (0.3 + hash(i + 3) * 0.34), 0.9 + hash(i) * 0.7, z === 2 ? '#6a5490' : 'rgba(255,255,255,.85)');
+  box(c, sky, -60, -60, W + 120, H + 120);
+  if (z !== 2 && storm < 0.5) sun(c, W * 0.8, Math.max(150, ground * 0.32), z === 3 ? 38 : 26, '#fff2b0', z === 3 ? '#ffce2e' : '#ffe27a', now);
+  if (held && s.charge > 0.5) { // power gathers behind the urn
+    c.save();
+    c.translate(ux, uy);
+    c.rotate(calm ? 0 : now * 0.5);
+    c.globalAlpha = 0.16 + 0.12 * s.charge;
+    for (let i = 0; i < 10; i++) {
+      c.rotate(TAU / 10);
+      fillPoly(c, i % 2 ? '#ffce2e' : '#b79cff', [0, 0, 700, -110, 700, 110]);
+    }
+    c.restore();
   }
-  if (z === 2 && !calm) {
+  const drift = s.x * PX * 0.15 + now * (8 + storm * 60);
+  for (let i = 0; i < 4 + storm * 5; i++) {
+    const x = ((i * 157 - drift) % 560 + 560) % 560 - 80;
+    cloud(c, x, ground * (0.3 + hash(i + 3) * 0.34) * (i > 3 ? 0.5 : 1), (0.9 + hash(i) * 0.7) * (1 + storm * 0.7), z === 2 || storm > 0.5 ? '#6a5490' : 'rgba(255,255,255,.85)');
+  }
+  if ((z === 2 || storm > 0.55) && !calm) {
     const beat = Math.floor(now * 2.6);
     if (beat !== boltAt && hash(beat) > 0.45) {
       const x = hash(beat + 5) * W;
@@ -307,87 +441,134 @@ export function drawLaunch(c: C2D, H: number, s: Shot, now: number, dt: number, 
 
   const fo = s.x * PX * 0.35;
   for (let k = Math.floor((fo - 320) / 300); k * 300 - fo < W + 320; k++) farThing(c, zoneAt((k * 300 - urnX) / (PX * 0.35)), k * 300 - fo, ground, hash(k), now);
-  box(c, tone(2), -20, ground, W + 40, H);
-  box(c, tone(3), -20, ground + 38, W + 40, H);
-  box(c, INK, -20, ground - 1.5, W + 40, 3);
+  if (home > -300) crowd(c, home, ground + 2, s, now);
+  box(c, tone(2), -60, ground, W + 120, H);
+  box(c, tone(3), -60, ground + 38, W + 120, H);
+  box(c, INK, -60, ground - 1.5, W + 120, 3);
 
-  const sx = (m: number) => urnX + (m - s.x) * PX;
   c.textAlign = 'center';
   c.font = '15px "Bagel Fat One", sans-serif';
-  for (let m = Math.max(0, Math.floor((s.x - 100) / 50) * 50); sx(m) < W + 40; m += 50) {
+  if (!held) for (let m = Math.max(0, Math.floor((s.x - 100) / 50) * 50); sx(m) < W + 40; m += 50) {
     c.fillStyle = zoneAt(m) === 1 || zoneAt(m) === 2 ? 'rgba(255,255,255,.8)' : 'rgba(26,18,48,.55)';
     c.fillRect(sx(m) - 1.5, ground + 3, 3, 12);
     c.fillText(`${m} m`, sx(m), ground + 62);
   }
   for (let k = Math.max(1, Math.floor((s.x - urnX / PX - 50) / 40)); sx(k * 40) < W + 90; k++) {
     const into = (k * 40) % L;
-    if (into > 24 && into < L - 30) nearThing(c, zoneAt(k * 40), sx(k * 40), ground + 6, k, urnX, now);
+    if (into > 24 && into < L - 30 && !(held && k < 3)) nearThing(c, zoneAt(k * 40), sx(k * 40), ground + 6, k, urnX, now);
   }
-  for (let k = 1; k < 4; k++) if (Math.abs(sx(k * L) - W / 2) < W / 2 + 120) gate(c, sx(k * L), ground + 6, k);
+  for (let k = 1; k < 4; k++) if (Math.abs(sx(k * L) - W / 2) < W / 2 + 120) gate(c, sx(k * L), ground + 6, k, s.x < k * L);
 
-  const held = s.phase === 'aim' || s.phase === 'loose';
-  const home = sx(0) + 32;
-  if (home > -140) {
-    catapult(c, home, ground + 8, s.arm);
+  if (home > -300) {
+    const jig = held && !calm ? Math.sin(now * 70) * s.charge * 0.8 : 0;
+    catapult(c, home + jig, ground + 8, s.arm + strain);
     c.save(); // Walter runs the thing. Walter does not flinch.
-    c.translate(home + 108, ground + 12);
-    c.scale(1.12, 1.12);
-    catFront(c, fur, { t: now, face: { ...CALM, blink: now % 3.6 < 0.15 ? 1 : 0, lookX: held ? -0.8 : 0.9, lookY: held ? 0 : -0.6 }, side: 1 });
+    c.translate(home + 118, ground + 16);
+    c.scale(1.25, 1.25);
+    catFront(c, fur, { t: now, face: { ...CALM, blink: now % 3.6 < 0.15 ? 1 : 0, lookX: s.phase === 'wind' ? -0.8 : s.phase === 'hold' ? 0 : 0.9, lookY: held ? 0 : -0.6 }, side: 1 });
     c.restore();
   }
+  if (s.dim > 0.01) {
+    c.globalAlpha = s.dim * (rest ? 0.82 : 0.42);
+    box(c, '#1a1230', -80, -80, W + 160, H + 160);
+    c.globalAlpha = 1;
+    if (s.phase === 'hold') { // he's the one still lit
+      c.save();
+      c.translate(home + 118, ground + 16);
+      c.scale(1.25, 1.25);
+      catFront(c, fur, { t: now, face: { ...CALM, blink: s.t > 0.7 && s.t < 0.85 ? 1 : 0, lookX: 0, lookY: 0 }, side: 1 });
+      c.restore();
+    }
+  }
+  if (s.strike > 0 && !calm) {
+    if (s.strike > 0.94 || !struck.length) struck = lightningPath(ux + rand(-90, 90), -60, ux, uy, 46);
+    c.globalAlpha = clamp(s.strike * 2);
+    strokePts(c, struck, 22, 'rgba(255,206,46,.6)');
+    strokePts(c, struck, 9, '#fffbe0');
+    c.globalAlpha = 1;
+  } else struck = [];
 
-  const grow = s.phase === 'open' ? 1 + 1.1 * Math.min(1, s.t / 0.5) : 1;
-  const [ux, uy] = held ? cup(s.arm, home, ground + 8) : [lerp(home + 60, urnX, s.phase === 'fly' ? clamp(s.t * 3) : 1), ground - 28 * grow - s.h];
-  if (!held && !s.popped) {
-    ell(c, ux, ground + 6, Math.max(9, r * grow * (1 - s.h / H)), 5.5);
+  if (!held && !rest) {
+    ell(c, ux, ground + 6, Math.max(9, r * (1 - s.h / H)), 5.5);
     c.fillStyle = 'rgba(26,18,48,.3)';
     c.fill();
   }
   if (s.phase === 'fly' && s.speed > 60 && !calm) {
-    c.strokeStyle = 'rgba(255,255,255,.7)';
+    c.strokeStyle = 'rgba(255,255,255,.75)';
     c.lineCap = 'round';
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12 + s.heat * 16; i++) {
       const tick = Math.floor(s.t * 14);
       const x = hash(i * 3 + tick) * W;
       const y = hash(i + tick) * ground;
-      c.lineWidth = 2 + hash(i) * 2.5;
+      c.lineWidth = 2 + hash(i) * 3;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x + 70 + hash(i + 9) * 60, y);
+      c.lineTo(x + 70 + hash(i + 9) * 90, y);
       c.stroke();
     }
   }
+  if (rest && !s.popped) {
+    c.save();
+    c.translate(ux, uy);
+    c.rotate(calm ? 0 : now * (0.4 + s.cracks));
+    c.globalAlpha = 0.35 + s.cracks * 0.5;
+    const len = (0.25 + s.cracks) * H * ease(s.t / 0.5);
+    for (let i = 0; i < 12; i++) {
+      c.rotate(TAU / 12);
+      fillPoly(c, i % 3 ? RARITY_COLOR[s.zone as 0 | 1 | 2 | 3] : '#fff', [0, 0, len, -len * 0.12, len, len * 0.12]);
+    }
+    c.restore();
+  }
+  for (const w of s.waves) {
+    w.t += dt * 2.2;
+    w.x -= s.dx * PX;
+    if (w.t >= 1) continue;
+    c.beginPath();
+    c.arc(w.x, w.y - (rest ? 0 : lift), 20 + ease(w.t) * 190 * w.size, 0, TAU);
+    c.lineWidth = 26 * (1 - w.t) * Math.sqrt(w.size);
+    c.strokeStyle = w.color;
+    c.stroke();
+  }
+  s.waves = s.waves.filter((w) => w.t < 1);
+  if (s.phase === 'fly') flames(c, ux, uy, s, now);
   for (const p of s.parts) {
     p.life -= dt * 1.4;
     p.x += p.vx * dt - (p.trail ? s.dx * PX : 0);
     p.y += p.vy * dt;
-    p.vy += 500 * dt;
+    p.vy += 700 * dt;
     if (p.life <= 0) continue;
-    ell(c, p.x, p.y - lift, p.r * p.life);
-    if (p.trail || p.r * p.life < 3) { // an outline would swallow the small ones
+    const size = p.r * Math.min(1, p.life * 1.6);
+    const y = p.y - (rest ? 0 : lift);
+    if (p.shape === 'shard') {
+      const a = p.x * 0.03 + p.r;
+      const at = (k: number, m: number) => [p.x + Math.cos(a + k) * size * m, y + Math.sin(a + k) * size * m];
+      poly(c, [...at(0, 1.3), ...at(2.3, 0.8), ...at(4, 1)]);
+    } else ell(c, p.x, y, size);
+    if (p.trail || size < 4) { // an outline would swallow the small ones
       c.fillStyle = p.color;
       c.fill();
     } else ink(c, p.color, 1.8);
   }
-  s.parts = s.parts.filter((p) => p.life > 0);
+  s.parts = s.parts.filter((p) => p.life > 0 && p.y < H + 60);
 
-  const shaking = s.phase === 'open' && s.t > 0.5 && !s.popped;
-  if (shaking) {
+  if (!s.popped) {
     c.save();
     c.translate(ux, uy);
-    c.rotate(calm ? 0 : s.t * 0.7);
-    c.globalAlpha = 0.6;
-    const len = Math.min(1, (s.t - 0.5) * 1.1) * H * 0.8;
-    for (let i = 0; i < 12; i++) {
-      c.rotate(TAU / 12);
-      fillPoly(c, RARITY_COLOR[s.zone as 0 | 1 | 2 | 3], [0, 0, len, -len * 0.13, len, len * 0.13]);
-    }
+    const q = calm ? 0 : s.squash;
+    c.scale(1 + q * 0.35, 1 - q * 0.3);
+    urn(c, 0, 0, grow * (held ? 1 : 1.12), (held ? Math.sin(now * 60) * 0.02 * s.charge : s.rot) + s.wobble, s.cracks, now);
     c.restore();
   }
-  if (!s.popped) urn(c, ux, uy, grow, s.rot + s.wobble, shaking ? clamp(Math.ceil((s.t - 0.5) / 0.42), 1, 3) : 0, now);
+  if (s.phase === 'fly' && s.ring !== null) ring(c, ux, uy, s.ring);
   c.restore();
+  // Bars at the top and bottom when it matters.
+  const bar = s.phase === 'hold' || s.phase === 'roll' ? s.dim * 0.075 * H : 0;
+  if (bar > 1) {
+    box(c, INK, 0, 0, W, bar);
+    box(c, INK, 0, H - bar, W, bar);
+  }
   if (s.flash > 0) {
-    c.globalAlpha = Math.min(0.75, s.flash) * (calm ? 0.3 : 1);
+    c.globalAlpha = Math.min(0.9, s.flash) * (calm ? 0.2 : 1);
     box(c, s.flashColor, 0, 0, W, H);
     c.globalAlpha = 1;
   }

@@ -11,7 +11,7 @@ import { buildMegaproject } from '../content/megaprojects';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { GIFT_BY_ID } from '../content/pantheon';
 import { HAT_IDS } from '../content/wardrobe';
-import { CREW, MANAGER_BY_ID } from '../content/crew';
+import { CREW, MANAGER_BY_ID, MAX_LUCK } from '../content/crew';
 import { defaultCrew } from '../engine/crew';
 import { QUESTS } from '../content/quests';
 import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
@@ -139,6 +139,17 @@ function hydrateCrew(raw: unknown): CrewState {
   c.pity = count(raw.pity, 0);
   c.wakes = count(raw.wakes, 0);
   c.refill = Math.max(0, Math.min(CREW.LAUNCH_REFILL_SECONDS, finiteOr(raw.refill, 0)));
+  const p = raw.pending;
+  if (isRecord(p)) {
+    const part = (v: unknown): number => Math.max(0, Math.min(1 - 1e-9, finiteOr(v, 0)));
+    c.pending = {
+      roll: part(p.roll),
+      pick: part(p.pick),
+      floor: Math.min(2, count(p.floor, 0)),
+      luck: Math.min(MAX_LUCK, count(p.luck, 0)),
+      checks: count(p.checks, 0),
+    };
+  }
   c.surgeIn = Math.max(0, Math.min(CREW.SURGE_EVERY_SECONDS, finiteOr(raw.surgeIn, CREW.SURGE_EVERY_SECONDS)));
   return c;
 }
@@ -229,6 +240,7 @@ export function serialize(s: GameState): SaveData {
       pity: s.crew.pity,
       wakes: s.crew.wakes,
       surgeIn: s.crew.surgeIn,
+      ...(s.crew.pending ? { pending: { ...s.crew.pending } } : {}),
     },
     achievements: [...s.achievements],
     lastSaved: s.lastSaved,

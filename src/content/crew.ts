@@ -54,10 +54,32 @@ export const CREW = {
   ZONE_LENGTH: 400, // metres
 } as const;
 
-/** How close to dead centre the needle stopped (0..1) → that tap's odds, in %. */
-export const TAPS = [
-  { name: 'Perfect', within: 0.14, odds: [32, 38, 23, 7] },
-  { name: 'Great', within: 0.36, odds: [48, 34, 15, 3] },
-  { name: 'Good', within: 0.68, odds: [62, 28, 8.5, 1.5] },
-  { name: 'Weak', within: Infinity, odds: [78, 18, 3.5, 0.5] },
+/**
+ * Every skill check in a launch is graded, and the grades add up to luck.
+ * `within` is how far off centre the needle may stop (1 = the edge of the dial);
+ * `seconds` how far off the moment of impact a mid-air tap may land.
+ */
+export const GRADES = [
+  { name: 'Perfect', points: 3, within: 0.14, seconds: 0.075 },
+  { name: 'Great', points: 2, within: 0.34, seconds: 0.15 },
+  { name: 'Good', points: 1, within: 0.62, seconds: 0.26 },
+  { name: 'Miss', points: 0, within: Infinity, seconds: Infinity },
+] as const;
+export const MISS = GRADES.length - 1;
+
+/** Three on the ground to wind it up, three in the air to keep it up. */
+export const WINDUPS = 3;
+export const BOOSTS = 3;
+export const MAX_LUCK = (WINDUPS + BOOSTS) * GRADES[0].points;
+
+/**
+ * Luck so far (0..MAX_LUCK) to odds in %. Straight lines in between the rows.
+ * Skill makes the best managers likelier, never likely: a flawless launch is
+ * still 1 in 50 for a Legendary. Keep it that way, or meeting one means nothing.
+ */
+export const LUCK = [
+  { name: 'Cold', at: 0, odds: [84, 14, 1.85, 0.15] },
+  { name: 'Warm', at: 6, odds: [74, 21, 4.5, 0.5] },
+  { name: 'Hot', at: 12, odds: [62, 28, 9, 1] },
+  { name: 'On fire', at: MAX_LUCK, odds: [50, 35, 13, 2] },
 ] as const;

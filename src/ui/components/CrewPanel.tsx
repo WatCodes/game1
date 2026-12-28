@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CREW, MANAGERS, MANAGER_BY_ID, RARITIES, TAPS, type Rarity } from '../../content/crew';
+import { CREW, MANAGERS, MANAGER_BY_ID, LUCK, RARITIES, type Rarity } from '../../content/crew';
 import type { Id } from '../../engine/types';
 import { formatShort, formatTime } from '../../engine/format';
 import { useGame } from '../../store/gameStore';
@@ -46,7 +46,7 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
           <CatapultIcon size={58} />
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-[20px] leading-tight">The Catapult</h2>
-            <p className="mt-0.5 text-[13px] leading-snug text-ink-dim">Time your tap. The farther the urn flies, the rarer the manager inside.</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-ink-dim">Good timing builds luck. The farther the urn flies, the rarer the manager inside.</p>
           </div>
         </div>
         <button className={`btn btn-gold mt-3 w-full pb-3.5 pt-2.5 font-display text-[19px] ${ready ? 'sheen' : ''}`} disabled={!ready} onClick={onLaunch}>
@@ -72,12 +72,12 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
             <table className="w-full text-right font-mono text-[12.5px]">
               <thead>
                 <tr>
-                  <th className="text-left text-ink-dim">Tap</th>
+                  <th className="text-left text-ink-dim">Luck</th>
                   {RARITIES.map((r, i) => <th key={r} className="py-1" style={{ color: RARITY_COLOR[i as Rarity] }}>{r}</th>)}
                 </tr>
               </thead>
               <tbody>
-                {TAPS.map((t) => (
+                {LUCK.map((t) => (
                   <tr key={t.name}>
                     <th className="py-1 text-left">{t.name}</th>
                     {t.odds.map((o, i) => <td key={i}>{o}%</td>)}
@@ -86,6 +86,7 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
               </tbody>
             </table>
             <p className="mt-1.5 text-[12.5px] leading-snug text-ink-dim">
+              Six skill checks build luck: three on the ground, three in the air. Skip counts the rest as Good.{' '}
               Epic or better is guaranteed {crew.pityIn === 1 ? 'on your next launch' : `within ${crew.pityIn} launches`}.
               {crew.launched === 0 && ' Your first launch is always Rare or better.'}
             </p>
@@ -159,8 +160,8 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
       {PREVIEW && (
         <div className="card p-3">
           <h2 className="font-display text-[16px] text-danger">Preview tools</h2>
-          <div className="mt-2 grid grid-cols-3 gap-1.5 text-[12.5px]">
-            {([['launches', '+10 launches'], ['credits', '+10 min of CR'], ['tired', 'Tire every cat']] as const).map(([k, t]) => (
+          <div className="mt-2 grid grid-cols-2 gap-1.5 text-[12.5px]">
+            {([['launches', '+10 launches'], ['credits', '+10 min of CR'], ['tired', 'Tire every cat'], ['legend', 'Rig a Legendary']] as const).map(([k, t]) => (
               <button key={k} className="btn min-h-[46px] px-1" onClick={() => previewTool(k)}>{t}</button>
             ))}
           </div>

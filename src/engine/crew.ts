@@ -1,5 +1,5 @@
-import type { CrewState, GameState, Id, Num } from './types';
-import { CREW, MANAGERS, MANAGER_BY_ID, TAPS, type Rarity } from '../content/crew';
+import type { CrewState, GameState, Id, Num, PendingLaunch } from './types';
+import { CREW, MANAGERS, MANAGER_BY_ID, BOOSTS, GRADES, LUCK, MAX_LUCK, WINDUPS, type Rarity } from '../content/crew';
 import { isUnlocked } from './unlocks';
 
 /**
@@ -135,14 +135,47 @@ export function postManager(s: GameState, slot: number, id: Id | null): boolean 
   return true;
 }
 
-/** Tap accuracy (0 = dead centre, 1 = the edge) → index into TAPS. */
-export const tapGrade = (offset: number): number =>
-  TAPS.findIndex((t) => Math.abs(offset) < t.within);
+/** Needle distance from centre (0 = dead on, 1 = the edge) as an index into GRADES. */
+export const dialGrade = (offset: number): number => GRADES.findIndex((g) => Math.abs(offset) < g.within);
+/** Seconds between a mid-air tap and the moment of impact, likewise. */
+export const boostGrade = (seconds: number): number => GRADES.findIndex((g) => Math.abs(seconds) < g.seconds);
 
-export interface LaunchResult {
-  grade: number;
+/** Chances of each rarity, 0..1, for this much luck. */
+export function oddsFor(luck: number): [number, number, number, number] {
+  const x = Math.max(0, Math.min(MAX_LUCK, luck));
+  const hi = Math.max(1, LUCK.findIndex((r) => x <= r.at));
+  const [a, b] = [LUCK[hi - 1], LUCK[hi]];
+  const t = (x - a.at) / (b.at - a.at);
+  return a.odds.map((o, i) => (o + (b.odds[i] - o) * t) / 100) as [number, number, number, number];
+}
+
+export interface Landing {
   rarity: Rarity;
   distance: number; // metres
+}
+
+/**
+ * Where an urn with this roll comes down. The roll IS the distance: each zone
+ * spans exactly its share of the odds, so when one stops just short of Olympus
+ * it really was that close. Near misses are never staged.
+ *
+ * For one roll, more luck never lands it nearer. That is what lets a launch be
+ * steered in flight: every boost truly carries the urn on from where it would
+ * have stopped (tests/crew.test.ts holds this).
+ */
+export function landing(p: PendingLaunch, luck = p.luck): Landing {
+  const [o0, o1, o2] = oddsFor(luck);
+  const from = [0, o0, o0 + o1, o0 + o1 + o2, 1];
+  let z = 3;
+  while (z > p.floor && p.roll < from[z]) z -= 1;
+  // A guarantee lifts what would have fallen short; it never makes the best likelier.
+  const start = z === p.floor ? 0 : from[z];
+  const into = Math.min(1, (p.roll - start) / (from[z + 1] - start));
+  const lead = z === 0 ? 150 : 10; // even the worst shot clears the ramp
+  return { rarity: z as Rarity, distance: z * CREW.ZONE_LENGTH + lead + into * (CREW.ZONE_LENGTH - lead - 10) };
+}
+
+export interface LaunchResult extends Landing {
   managerId: Id;
   outcome: 'new' | 'level' | 'max';
   level: number;
@@ -150,27 +183,35 @@ export interface LaunchResult {
 }
 
 /**
- * The luck roll IS the distance: each zone spans exactly its share of the odds,
- * so when an urn stops just short of Olympus it really was that close. Near
- * misses are never staged.
+ * Spend a launch and roll it. The roll is kept in the save until `settleLaunch`,
+ * so closing the app halfway can neither lose a launch nor re-roll one.
  */
-export function launch(s: GameState, grade: number, incomePerSec: Num, rand: () => number = Math.random): LaunchResult | null {
+export function startLaunch(s: GameState, rand: () => number = Math.random): PendingLaunch | null {
   const c = s.crew;
-  const tap = TAPS[grade];
-  if (!tap || c.launches < 1 || !isUnlocked(s, 'crew')) return null;
+  if (c.pending || c.launches < 1 || !isUnlocked(s, 'crew')) return null;
   c.launches -= 1;
-  const [o0, o1, o2] = tap.odds.map((x) => x / 100);
-  const from = [0, o0, o0 + o1, o0 + o1 + o2, 1];
   const floor = c.pity >= CREW.PITY - 1 ? 2 : c.launched === 0 ? CREW.FIRST_LAUNCH_MIN : 0;
-  const u = from[floor] + (1 - from[floor]) * rand();
-  let z = 3;
-  while (z > 0 && u < from[z]) z -= 1;
-  const rarity = z as Rarity;
-  const into = Math.min(1, (u - from[z]) / (from[z + 1] - from[z]));
-  const lead = z === 0 ? 70 : 10; // even the worst shot clears the ramp
-  const distance = z * CREW.ZONE_LENGTH + lead + into * (CREW.ZONE_LENGTH - lead - 10);
+  c.pending = { roll: Math.min(rand(), 1 - 1e-9), pick: Math.min(rand(), 1 - 1e-9), floor, luck: 0, checks: 0 };
+  return c.pending;
+}
+
+/** Score one skill check. Ignored once all of them have been taken. */
+export function scoreCheck(s: GameState, grade: number): void {
+  const p = s.crew.pending;
+  if (!p || !GRADES[grade] || p.checks >= WINDUPS + BOOSTS) return;
+  p.checks += 1;
+  p.luck += GRADES[grade].points;
+}
+
+/** The urn has landed: hand over whoever was in it. */
+export function settleLaunch(s: GameState, incomePerSec: Num): LaunchResult | null {
+  const c = s.crew;
+  const p = c.pending;
+  if (!p) return null;
+  const { rarity, distance } = landing(p);
+  delete c.pending;
   const pool = MANAGERS.filter((m) => m.rarity === rarity);
-  const managerId = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))].id;
+  const managerId = pool[Math.floor(p.pick * pool.length)].id;
   c.launched += 1;
   c.pity = rarity >= 2 ? 0 : c.pity + 1;
   const had = c.roster[managerId] ?? 0;
@@ -180,7 +221,7 @@ export function launch(s: GameState, grade: number, incomePerSec: Num, rand: () 
     s.credits += credits;
   } else c.roster[managerId] = had + 1;
   return {
-    grade, rarity, distance, managerId, credits,
+    rarity, distance, managerId, credits,
     outcome: had === 0 ? 'new' : had >= CREW.MAX_LEVEL ? 'max' : 'level',
     level: c.roster[managerId],
   };

@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CREW, MANAGER_BY_ID, RARITIES, TAPS, type Rarity } from '../../content/crew';
-import { tapGrade, type LaunchResult } from '../../engine/crew';
+import { useEffect, useRef, useState } from 'react';
+import { CREW, GRADES, LUCK, MANAGER_BY_ID, MAX_LUCK, RARITIES, type Rarity } from '../../content/crew';
+import { oddsFor, type LaunchResult } from '../../engine/crew';
+import type { PendingLaunch } from '../../engine/types';
 import { formatShort } from '../../engine/format';
 import { useGame } from '../../store/gameStore';
+import { leaveStage, takeStage } from '../audio';
 import { atEvent, fx } from '../feedback';
+import { confetti } from '../fxlayer';
+import { Hype } from '../hype';
 import { WALTER_FUR, type Fur } from '../world/cat';
 import type { HatId } from '../world/hats';
 import { RARITY_COLOR } from '../world/heroes';
-import { drawLaunch, LAUNCH_W, PX, stage, zoneAt, type Shot } from '../world/launch';
+import { drawLaunch, LAUNCH_W, stage, type Shot } from '../world/launch';
+import { Show } from '../world/launchShow';
 import { effectText } from './CrewPanel';
 import { HeroPortrait } from './HeroPortrait';
 import { CatapultIcon } from './icons';
 
 const SWEEP = 72; // degrees either side of centre
-const LEG = [[0, 0.4, 1], [0.4, 0.62, 0.42], [0.62, 0.77, 0.17], [0.77, 0.86, 0.06]] as const; // bounces: from, to, height
 const calmMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-const travelled = (p: number) => 1 - (1 - p) ** 2.2;
 
 /** Up in the sky's left corner, clear of the stations and the altar. */
 export function CatapultButton({ onOpen }: { onOpen: () => void }) {
@@ -54,19 +57,21 @@ const at = (deg: number, r = 112) => {
   return `${150 + r * Math.sin(a)} ${146 - r * Math.cos(a)}`;
 };
 const arc = (from: number, to: number) => `M${at(from * SWEEP)}A112 112 0 0 1 ${at(to * SWEEP)}`;
-const BANDS: [number, number, string][] = [
-  [-1, -0.68, '#8296c8'], [-0.68, -0.36, '#4fc3f2'], [-0.36, -0.14, '#ff8a55'], [-0.14, 0.14, '#ffce2e'],
-  [0.14, 0.36, '#ff8a55'], [0.36, 0.68, '#4fc3f2'], [0.68, 1, '#8296c8'],
-];
+/** The dial's colours, nearest the target last so they paint over the rest. */
+const bands = (target: number) =>
+  [GRADES[2], GRADES[1], GRADES[0]].map((g, i) => ({
+    color: ['#4fc3f2', '#ff8a55', '#ffce2e'][i],
+    d: arc(Math.max(-1, target - g.within), Math.min(1, target + g.within)),
+  }));
 
-const newShot = (): Shot => ({
-  phase: 'aim', t: 0, x: 0, dx: 0, h: 0, rot: 0, arm: 0, wobble: 0, popped: false, zone: 0, speed: 0, shake: 0, flash: 0, flashColor: '#fff', parts: [],
-});
+const ASK = ['Tap on yellow!', 'Again! Faster!', 'Last one!'];
+
+interface Shout { id: number; text: string; color: string; big: boolean }
 
 /**
- * The luck mini game (docs/CREW.md): stop the needle, watch the urn fly, meet
- * the manager. The result is rolled and saved the instant the player taps; this
- * component only performs it, so skipping or closing never changes a prize.
+ * The luck mini game (docs/CREW.md). This is the screen around it: the dial, the
+ * shouts, the luck meter. world/launchShow.ts runs the launch itself, and the
+ * roll is saved on the first tap, so skipping or closing never costs a prize.
  */
 export function Catapult({
   onClose,
@@ -77,124 +82,83 @@ export function Catapult({
   const hat = useGame((s) => s.display.hat);
   const fur = useRef<Fur>(WALTER_FUR);
   fur.current = hat ? { ...WALTER_FUR, hat: hat as HatId } : WALTER_FUR;
-  const launchCatapult = useGame((s) => s.actions.launchCatapult);
+  const { startLaunch, scoreCheck, settleLaunch } = useGame((s) => s.actions);
   const launches = useGame((s) => s.display.crew.launches);
   const canvas = useRef<HTMLCanvasElement>(null);
   const needle = useRef<SVGGElement>(null);
   const distance = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
   const aimBox = useRef<HTMLDivElement>(null);
-  const shot = useRef<Shot>(newShot());
-  const offset = useRef(-1);
-  const result = useRef<LaunchResult | null>(null);
-  const skipped = useRef(false);
-  const [phase, setPhase] = useState<Shot['phase']>('aim');
-  const [shout, setShout] = useState<{ id: number; text: string; color: string } | null>(null);
-  const say = useCallback((text: string, color: string) => setShout((p) => ({ id: (p?.id ?? 0) + 1, text, color })), []);
+  const show = useRef<Show | null>(null);
+  const hype = useRef<Hype | null>(null);
+  const [round, setRound] = useState(0);
+  const [phase, setPhase] = useState<Shot['phase']>('wind');
+  const [result, setResult] = useState<LaunchResult | null>(null);
+  const [shout, setShout] = useState<Shout | null>(null);
+  const [aim, setAim] = useState({ check: 0, target: 0, live: true });
+  const [ringing, setRinging] = useState(false);
+  const [luck, setLuck] = useState(0);
+  const [begun, setBegun] = useState(false);
+
+  // One soundtrack for as long as the Catapult is open.
+  useEffect(() => {
+    const on = takeStage();
+    if (!on) return;
+    const h = new Hype(on.ctx, on.out, on.music);
+    h.start();
+    hype.current = h;
+    return () => {
+      hype.current = null;
+      h.stop();
+      leaveStage();
+    };
+  }, []);
 
   useEffect(() => {
     const cv = canvas.current;
     const g = cv?.getContext('2d');
     if (!cv || !g) return;
     const calm = calmMotion();
+    let pending: PendingLaunch | null = null;
+    const it = new Show({
+      calm,
+      get hype() {
+        return hype.current;
+      },
+      start: () => {
+        pending = startLaunch();
+        setBegun(pending !== null);
+        return pending;
+      },
+      score: (grade) => {
+        scoreCheck(grade);
+        setLuck(pending?.luck ?? 0);
+      },
+      settle: settleLaunch,
+      say: (text, color, big = false) => setShout((p) => ({ id: (p?.id ?? 0) + 1, text, color, big })),
+      phase: (p, res) => {
+        setPhase(p);
+        setResult(res);
+      },
+      buzz: fx.buzz,
+    });
+    show.current = it;
+    if (hype.current) {
+      hype.current.drive = 0;
+      hype.current.key = 0;
+      hype.current.play('build');
+    }
     let raf = 0;
     let last = performance.now();
-    let bounce = 0;
-    let zone = 0;
-    let shakes = 0;
-    let settle = 0;
     let lift = 0;
-    const go = (p: Shot['phase']) => {
-      shot.current.phase = p;
-      shot.current.t = 0;
-      setPhase(p);
-    };
-    let H = 800; // design units; the frame below keeps it current
-    const burst = (n: number, v: number, colors: string[], y: number) => {
-      const { urnX } = stage(H);
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * 7;
-        const k = v * (0.3 + Math.random());
-        shot.current.parts.push({ x: urnX, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k - v * 0.3, r: 2 + Math.random() * 6, life: 1, color: colors[i % colors.length] });
-      }
-    };
-    const step = (dt: number) => {
-      const s = shot.current;
-      const { ground, urnX, r } = stage(H);
-      s.t += dt;
-      s.dx = 0;
-      s.shake = Math.max(0, s.shake - dt * 40);
-      s.flash = Math.max(0, s.flash - dt * 2.2);
-      const res = result.current;
-      if (s.phase === 'aim') {
-        offset.current = Math.sin(s.t * 3.1 - 1.57);
-        needle.current?.setAttribute('transform', `rotate(${offset.current * SWEEP} 150 146)`);
-      } else if (s.phase === 'loose') {
-        // A beat of tension, then the arm snaps over.
-        const p = Math.max(0, Math.min(1, (s.t - 0.35) / 0.14));
-        s.arm = p * p;
-        if (p >= 1) {
-          bounce = 0; zone = 0; shakes = 0;
-          s.flash = 0.5; s.flashColor = '#fff4c4'; s.shake = 18;
-          fx.channel(true);
-          go('fly');
-          burst(26, 320, ['#ffce2e', '#fff', '#f0703c'], ground - 90);
-        }
-      } else if (s.phase === 'fly' && res) {
-        const T = (calm ? 2.4 : 4.6) + (1.8 * res.distance) / (CREW.ZONE_LENGTH * 4);
-        const p = skipped.current ? 1 : Math.min(1, s.t / T);
-        const x = res.distance * travelled(p);
-        s.dx = x - s.x; s.x = x; s.speed = s.dx / Math.max(dt, 0.001);
-        s.rot += ((s.dx * PX) / 32) * (p < 0.86 ? 0.35 : 1);
-        let i = LEG.findIndex((l) => p < l[1]);
-        if (i < 0) i = LEG.length;
-        const leg = LEG[i];
-        const q = leg ? (p - leg[0]) / (leg[1] - leg[0]) : 0;
-        s.h = leg ? 4 * q * (1 - q) * leg[2] * H * 0.4 + (i === 0 ? 90 * (1 - q) : 0) : 0;
-        if (i > bounce && !skipped.current) {
-          bounce = i;
-          s.shake = [0, 14, 8, 4, 2][i];
-          burst(14 - i * 2, 210, zoneAt(x) === 1 ? ['#a9ecf5', '#fff'] : ['#ffe2a8', '#fff'], ground);
-          fx.thud();
-        }
-        if (!skipped.current && Math.random() < dt * 50) {
-          s.parts.push({ x: urnX, y: ground - r - s.h, vx: 0, vy: -30, r: 3 + Math.random() * 5, life: 0.9, color: Math.random() < 0.5 ? '#ffce2e' : '#fff', trail: true });
-        }
-        if (zoneAt(x) > zone) {
-          zone = zoneAt(x);
-          if (!skipped.current) {
-            say(RARITIES[zone] + '!', RARITY_COLOR[zone as Rarity]);
-            s.flash = 0.4; s.flashColor = RARITY_COLOR[zone as Rarity]; s.shake = 10;
-            fx.stage();
-          }
-        }
-        if (distance.current) distance.current.textContent = `${Math.floor(x)} m`;
-        if (marker.current) marker.current.style.left = `${Math.min(100, x / (CREW.ZONE_LENGTH * 0.04))}%`;
-        if (p >= 1) {
-          s.h = 0; s.parts = []; s.zone = res.rarity;
-          settle = ((s.rot + Math.PI) % (2 * Math.PI)) - Math.PI;
-          go('open');
-        }
-      } else if (s.phase === 'open' && res) {
-        s.rot = settle * Math.max(0, 1 - s.t / 0.4);
-        const k = s.t - 0.5;
-        const n = Math.floor(k / 0.42);
-        s.wobble = !calm && k > 0 && k < 1.26 && k % 0.42 < 0.26 ? Math.sin(k * 60) * 0.26 : 0;
-        if (k > 0 && n >= shakes && n < 3) { shakes = n + 1; s.shake = 5 + n * 5; fx.boop(); }
-        if (k > 1.4 && !s.popped) {
-          s.popped = true; s.flash = 0.7; s.flashColor = '#fff'; s.shake = 20;
-          burst(60, 500, [RARITY_COLOR[res.rarity], '#fff', '#f0703c'], ground - r * 2);
-          if (res.rarity === 3) fx.ascend();
-          else fx.levelUp();
-        }
-        if (k > 1.75) go('card');
-      }
-    };
+    let aimed = -2;
+    let rang = false;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      if (shot.current.phase === 'card') return;
+      const { s } = it;
+      if (s.phase === 'card') return;
       const w = cv.clientWidth;
       const h = cv.clientHeight;
       if (!w || !h) return;
@@ -204,123 +168,128 @@ export function Catapult({
         cv.height = Math.round(h * d);
       }
       const k = w / LAUNCH_W;
-      H = h / k;
+      it.H = h / k;
+      it.step(dt);
+      // What React draws changes only when the show moves on.
+      const now2 = it.ready ? it.done : -1;
+      if (now2 !== aimed) {
+        aimed = now2;
+        setAim((a) => (it.ready ? { check: it.done, target: it.target, live: true } : { ...a, live: false }));
+      }
+      if ((s.ring !== null) !== rang) {
+        rang = !rang;
+        setRinging(rang);
+      }
+      needle.current?.setAttribute('transform', `rotate(${it.needle * SWEEP} 150 146)`);
+      if (distance.current) distance.current.textContent = s.phase === 'fly' || s.phase === 'roll' ? `${Math.floor(s.x)} m` : '';
+      if (marker.current) marker.current.style.left = `${Math.min(100, s.x / (CREW.ZONE_LENGTH * 0.04))}%`;
+      if (aimBox.current) lift = Math.max(0, stage(it.H).ground - Math.max(it.H * 0.32, (h - aimBox.current.offsetHeight) / k - 34));
+      const up = s.phase === 'wind' ? lift : s.phase === 'hold' ? lift * Math.max(0, 1 - s.t / 0.4) : 0;
       g.setTransform(k * d, 0, 0, k * d, 0, 0);
-      step(dt);
-      const s = shot.current;
-      const meterTop = (h - (aimBox.current?.offsetHeight ?? 0)) / k - 34;
-      if (s.phase === 'aim') lift = Math.max(0, stage(H).ground - Math.max(H * 0.32, meterTop));
-      drawLaunch(g, H, s, now / 1000, dt, calm, s.phase === 'aim' ? lift : s.phase === 'loose' ? lift * Math.max(0, 1 - s.t / 0.3) : 0, fur.current);
+      drawLaunch(g, it.H, s, now / 1000, it.frozen ? 0 : dt, calm, up, fur.current);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [say]);
-
-  /** The needle's last drawn position is what the player saw, so it's what counts. */
-  const loose = useCallback(() => {
-    const s = shot.current;
-    if (s.phase !== 'aim' || s.t < 0.25) return;
-    const grade = tapGrade(offset.current);
-    const res = launchCatapult(grade);
-    if (!res) return;
-    result.current = res;
-    s.phase = 'loose';
-    s.t = 0;
-    setPhase('loose');
-    say(TAPS[grade].name + (grade < 2 ? '!' : ''), ['#ffce2e', '#ff8a55', '#4fc3f2', '#fff6e6'][grade]);
-    fx.tap();
-  }, [launchCatapult, say]);
+  }, [round, startLaunch, scoreCheck, settleLaunch]);
 
   const again = () => {
-    shot.current = newShot();
-    result.current = null;
-    skipped.current = false;
     setShout(null);
-    if (marker.current) marker.current.style.left = '0%';
-    if (distance.current) distance.current.textContent = '';
-    setPhase('aim');
+    setResult(null);
+    setLuck(0);
+    setBegun(false);
+    setAim({ check: 0, target: 0, live: true });
+    setPhase('wind');
+    setRound((n) => n + 1);
   };
 
+  const canLeave = !begun || phase === 'card';
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && (shot.current.phase === 'aim' || shot.current.phase === 'card')) onClose(shot.current.phase === 'card');
+      if (e.repeat) return;
+      if (e.key === 'Escape' && canLeave) onClose(phase === 'card');
+      if ((e.key === ' ' || e.key === 'Enter') && phase !== 'card' && !(e.target as HTMLElement).closest?.('[data-no-launch]')) {
+        e.preventDefault();
+        show.current?.tap();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, canLeave, phase]);
+
+  const row = [...LUCK].reverse().find((l) => luck >= l.at)!;
+  const best = 100 * oddsFor(luck)[3];
+  const heat = luck / MAX_LUCK;
 
   return (
     <div
       className="absolute inset-0 z-50 touch-none select-none overflow-hidden"
-      style={{ background: '#3f9be8' }}
+      style={{ background: '#1a1230' }}
       role="dialog"
       aria-modal="true"
       aria-label="The Catapult"
+      data-phase={phase}
       // Pointerdown, not click: iOS drops clicks over animating content, and
       // timing is the whole game here.
       onPointerDown={(e) => {
-        if (!(e.target as HTMLElement).closest('[data-no-launch]')) loose();
+        if (!(e.target as HTMLElement).closest('[data-no-launch]')) show.current?.tap();
       }}
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden />
-      <div className="safe-top absolute inset-x-0 top-0">
-        <div className="flex items-center gap-3 px-3 pt-3" style={{ visibility: phase === 'card' ? 'hidden' : undefined }}>
-          <button
-            data-no-launch
-            className="btn min-h-[42px] shrink-0 px-4 font-display text-[15px]"
-            onClick={() => {
-              if (phase === 'aim') onClose(false);
-              else if (phase === 'open') shot.current.t = Math.max(shot.current.t, 1.9);
-              else {
-                skipped.current = true;
-                if (phase === 'loose') shot.current.t = 1;
-              }
-            }}
-          >
-            {phase === 'aim' ? 'Back' : 'Skip'}
-          </button>
-          <div className="relative grid h-6 flex-1 grid-cols-4 rounded-full border-[2.5px]" style={{ borderColor: 'var(--ink)' }} aria-hidden>
-            {RARITIES.map((name, i) => (
-              <span key={name} style={{ background: RARITY_COLOR[i as Rarity], borderRadius: i === 0 ? '10px 0 0 10px' : i === 3 ? '0 10px 10px 0' : 0 }} />
-            ))}
-            <span ref={marker} className="absolute -top-2 h-9 w-3.5 -translate-x-1/2 rounded-full border-[2.5px]" style={{ background: '#fff6e6', borderColor: 'var(--ink)', left: 0 }} />
+      {phase !== 'card' && (
+        <div className="safe-top absolute inset-x-0 top-0 z-10">
+          <div className="flex items-center gap-3 px-3 pt-3">
+            <button data-no-launch className="btn min-h-[42px] shrink-0 px-4 font-display text-[15px]" onClick={() => (begun ? show.current?.skip() : onClose(false))}>
+              {begun ? 'Skip' : 'Back'}
+            </button>
+            <div className="relative grid h-6 flex-1 grid-cols-4 rounded-full border-[2.5px]" style={{ borderColor: 'var(--ink)' }} aria-hidden>
+              {RARITIES.map((name, i) => (
+                <span key={name} style={{ background: RARITY_COLOR[i as Rarity], borderRadius: i === 0 ? '10px 0 0 10px' : i === 3 ? '0 10px 10px 0' : 0 }} />
+              ))}
+              <span ref={marker} className="absolute -top-2 h-9 w-3.5 -translate-x-1/2 rounded-full border-[2.5px]" style={{ background: '#fff6e6', borderColor: 'var(--ink)', left: 0 }} />
+            </div>
           </div>
+          {(phase === 'wind' || phase === 'fly') && (
+            <div key={luck} className={`luck mx-3 mt-2.5 ${luck ? 'luck-up' : ''}`} style={{ '--luck': heat } as React.CSSProperties} data-luck={luck}>
+              <span className="luck-fill" />
+              <span className="relative">Luck: {row.name}</span>
+              <span className="relative">Legendary {best.toFixed(2)}%</span>
+            </div>
+          )}
+          <div
+            ref={distance}
+            data-distance
+            className="relative z-10 mt-2 text-center font-display text-[46px] leading-none"
+            style={{ color: '#fff6e6', WebkitTextStroke: '9px var(--ink)', paintOrder: 'stroke fill' }}
+          />
         </div>
-        <div
-          ref={distance}
-          data-distance
-          className="mt-3 text-center font-display text-[46px] leading-none"
-          style={{ color: '#fff6e6', WebkitTextStroke: '9px var(--ink)', paintOrder: 'stroke fill', visibility: phase === 'card' ? 'hidden' : undefined }}
-        />
-        {shout && phase !== 'card' && (
-          <div key={shout.id} className="shout mt-3 text-center font-display text-[56px] leading-none" style={{ color: shout.color }} role="status">
-            {shout.text}
-          </div>
-        )}
-      </div>
+      )}
+      {shout && phase !== 'card' && phase !== 'open' && (
+        <div key={shout.id} className={`shout pointer-events-none absolute inset-x-0 flex items-center justify-center ${phase === 'fly' ? 'shout-air top-[23%]' : 'top-[23%]'} ${shout.big ? 'shout-big' : ''}`} role="status">
+          {shout.big && <span className="shout-star" aria-hidden><span style={{ background: shout.color }} /></span>}
+          <span className="relative px-2 text-center font-display leading-none" style={{ color: shout.big ? '#fff6e6' : shout.color }}>{shout.text}</span>
+        </div>
+      )}
+      {ringing && <p className="tap-now" aria-hidden>TAP!</p>}
+      {phase === 'open' && <p className="tap-now tap-mash" role="status">SMASH IT!</p>}
 
-      {phase === 'aim' && (
-        <div ref={aimBox} className="safe-bottom absolute inset-x-0 bottom-0 px-4 pb-3 text-center">
-          <svg viewBox="0 0 300 164" className="mx-auto block w-[min(100%,300px,44vh)]" aria-hidden>
+      {phase === 'wind' && (
+        <div ref={aimBox} className="safe-bottom absolute inset-x-0 bottom-0 px-4 pb-3 text-center" style={{ opacity: aim.live ? 1 : 0, transition: aim.live ? 'none' : 'opacity .2s .25s' }}>
+          <svg viewBox="0 0 300 164" className={`mx-auto block w-[min(100%,300px,40vh)] ${aim.live ? 'dial-in' : ''} dial-${aim.check}`} key={aim.check} aria-hidden>
             <path d={arc(-1.04, 1.04)} fill="none" stroke="var(--ink)" strokeWidth="46" />
-            {BANDS.map(([a, b, c]) => <path key={a} d={arc(a, b)} fill="none" stroke={c} strokeWidth="38" />)}
+            <path d={arc(-1, 1)} fill="none" stroke="#8296c8" strokeWidth="38" />
+            {bands(aim.target).map((b) => <path key={b.color} d={b.d} fill="none" stroke={b.color} strokeWidth="38" />)}
             <g ref={needle}><path d="M143 146L150 20l7 126z" fill="#fff6e6" stroke="var(--ink)" strokeWidth="4" strokeLinejoin="round" /></g>
             <circle cx="150" cy="146" r="14" fill="var(--terra)" stroke="var(--ink)" strokeWidth="4.5" />
           </svg>
-          <button
-            className="btn btn-gold sheen mt-2 w-full pb-4 pt-3 font-display text-[21px]"
-            onClick={(e) => {
-              if (e.detail === 0) loose(); // keyboard only
-            }}
-          >
-            Tap on yellow to launch!
-          </button>
+          <div className="btn btn-gold sheen mt-2 flex w-full items-center justify-center pb-4 pt-3 font-display text-[21px]" role="button" aria-label="Stop the needle">
+            {ASK[aim.check]}
+          </div>
           <p className="mt-2 text-[13px] font-extrabold" style={{ color: '#fff', textShadow: '0 1.5px 0 var(--ink), 0 0 4px var(--ink)' }}>
-            {launches} {launches === 1 ? 'launch' : 'launches'} ready
+            {begun ? 'Better timing, better luck' : `${launches} ${launches === 1 ? 'launch' : 'launches'} ready`}
           </p>
         </div>
       )}
-      {phase === 'card' && result.current && <Reveal res={result.current} onAgain={again} onClose={() => onClose(true)} />}
+      {phase === 'card' && result && <Reveal res={result} onAgain={again} onClose={() => onClose(true)} />}
     </div>
   );
 }
@@ -339,13 +308,35 @@ function Reveal({ res, onAgain, onClose }: { res: LaunchResult; onAgain: () => v
         .filter((s) => s.owned > 0 && !s.post)
         .sort((a, b) => a.helpers.length - b.helpers.length || sources[b.slot].output - sources[a.slot].output)[0];
   const cta = 'btn mt-2.5 block w-full pb-3.5 pt-2.5 font-display text-[18px]';
+  // Who is it? A shape first, longer the rarer they are. A tap gets on with it.
+  const [seen, setSeen] = useState(calmMotion);
+  useEffect(() => {
+    if (seen) return;
+    const t = window.setTimeout(() => setSeen(true), [550, 700, 1000, 1700][m.rarity]);
+    return () => window.clearTimeout(t);
+  }, [seen, m.rarity]);
+  useEffect(() => {
+    if (!seen || m.rarity < 2) return;
+    confetti(m.rarity === 3 ? 160 : 70);
+    if (m.rarity < 3) return;
+    const t = [700, 1400].map((ms) => window.setTimeout(() => confetti(110), ms));
+    return () => t.forEach(window.clearTimeout);
+  }, [seen, m.rarity]);
+  if (!seen) {
+    return (
+      <div data-no-launch className="absolute inset-0 flex items-center justify-center overflow-hidden" style={{ background: 'var(--ink)' }} onPointerDown={() => setSeen(true)}>
+        <div className="cine-rays spin-slow absolute left-1/2 top-1/2 -ml-[600px] -mt-[600px] h-[1200px] w-[1200px]" style={{ background: `repeating-conic-gradient(${color} 0 9deg, transparent 9deg 24deg)` }} aria-hidden />
+        <div className="who relative"><HeroPortrait id={m.id} size={Math.round(Math.min(300, window.innerWidth * 0.76))} /></div>
+      </div>
+    );
+  }
   return (
     <div data-no-launch className="absolute inset-0 overflow-y-auto overflow-x-hidden text-center" style={{ background: color, touchAction: 'pan-y', color: 'var(--ink)' }}>
       <div className="pointer-events-none fixed left-1/2 top-[30%] -ml-[600px] -mt-[600px] h-[1200px] w-[1200px]" aria-hidden>
         <div className="cine-rays rays-light spin-slow h-full w-full" />
       </div>
       <div className="relative flex min-h-full flex-col items-center justify-center px-6 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] pt-[calc(env(safe-area-inset-top,0px)+18px)]">
-        <div className="cine-item flex justify-center">
+        <div className="slam flex justify-center">
           <HeroPortrait id={m.id} size={Math.round(Math.min(240, window.innerHeight * 0.32))} />
         </div>
         <span className="cine-item mt-1 inline-block rounded-full border-[2.5px] px-4 py-0.5 font-display text-[16px]" style={{ background: '#fff6e6', borderColor: 'var(--ink)', animationDelay: '.1s' }}>

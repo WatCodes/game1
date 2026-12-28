@@ -137,6 +137,16 @@ export interface CrewState {
   pity: number; // launches since the last Epic or better
   wakes: number; // lifetime count
   surgeIn: number; // seconds until a posted Legendary lights a surge
+  pending?: PendingLaunch; // an urn in the air
+}
+
+/** A launch that has been paid for and rolled, but hasn't landed (engine/crew.ts). */
+export interface PendingLaunch {
+  roll: number; // 0..1: how far, before luck
+  pick: number; // 0..1: which manager of that rarity
+  floor: number; // lowest rarity it can land on
+  luck: number; // points from skill checks so far
+  checks: number; // how many have been taken
 }
 
 export interface GameState {

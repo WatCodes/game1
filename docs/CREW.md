@@ -25,13 +25,24 @@ slot, not source id, so managers keep their jobs through ascension.
 The Lab's auto-buy research is separate: it buys generators, managers run them.
 
 ## The Catapult
-- One tap stops the needle. Better timing means better odds, never a guarantee.
-- **The roll is the distance.** Zones are sized by the odds, so a near miss is a real
-  one. Don't stage them.
-- Odds are shown in the panel. First launch is Rare or better; Epic or better within
-  `PITY`. Launches come from time, the daily tribute and Credits. None are sold for
-  money; if that changes, App Store rules on loot-box odds apply.
-- The result is rolled and saved on the tap. Skipping or closing changes nothing.
+- Six skill checks: stop the needle three times to wind it up (each faster, with the
+  target somewhere new), then tap on impact for three bounces. Grades add up to luck
+  (`GRADES`, `LUCK`). Then smash the urn; that part is only for fun.
+- **Skill makes the best likelier, never likely.** A flawless launch is still 1 in 50
+  for a Legendary, and no guarantee raises that. wyatt asked for this: keep it.
+- **The roll is the distance.** Zones are sized by the odds and one roll is kept for
+  the whole launch, so a boost truly carries the urn on from where it would have
+  stopped, and a near miss is a real one. Don't stage them.
+- The luck meter shows the real Legendary chance, and the panel the full table. First
+  launch is Rare or better; Epic or better within `PITY`. Launches come from time, the
+  daily tribute and Credits. None are sold for money; if that changes, App Store rules
+  on loot-box odds apply.
+- The launch is spent, rolled and saved on the first tap. Skip counts the checks left
+  as Good. Closing the app mid-flight lands the urn on the next start.
+- `ui/world/launchShow.ts` directs, `ui/world/launch.ts` paints, `ui/hype.ts` is the
+  soundtrack: a layer per wind-up, the drop at lift-off, a key change per zone. It
+  replaces the courtyard music and follows the sound setting. Reduced Motion turns off
+  shake, zoom and most of the flash.
 - `VITE_PREVIEW=1` adds test tools to the panel. They are absent from normal builds.
 
 ## Where it shows

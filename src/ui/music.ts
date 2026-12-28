@@ -47,7 +47,7 @@ const PLUCK_HZ = 220;
  * One plucked string (Karplus–Strong): a burst of noise going round a delay
  * line, losing its edge each lap. Made once, then replayed at other pitches.
  */
-function pluck(ctx: BaseAudioContext): AudioBuffer {
+export function pluck(ctx: BaseAudioContext): AudioBuffer {
   const hit = pluckCache.get(ctx);
   if (hit) return hit;
   const sr = ctx.sampleRate;
@@ -73,7 +73,7 @@ function pluck(ctx: BaseAudioContext): AudioBuffer {
   return buf;
 }
 
-function string(ctx: BaseAudioContext, out: AudioNode, hz: number, at: number, vol: number): void {
+export function string(ctx: BaseAudioContext, out: AudioNode, hz: number, at: number, vol: number): void {
   const src = ctx.createBufferSource();
   src.buffer = pluck(ctx);
   src.playbackRate.value = hz / PLUCK_HZ;

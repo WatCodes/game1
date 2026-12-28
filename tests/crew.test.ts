@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CREW, MANAGERS, TAPS } from '../src/content/crew';
+import { BOOSTS, CREW, GRADES, LUCK, MANAGERS, MAX_LUCK, WINDUPS } from '../src/content/crew';
 import { createInitialState } from '../src/engine/state';
 import { ascend } from '../src/engine/ascension';
-import { buyLaunch, crewMult, isAsleep, launch, launchPrice, managersOn, postManager, staminaFor, tapGrade, tickCrew, wakeCat } from '../src/engine/crew';
+import { boostGrade, buyLaunch, crewMult, dialGrade, isAsleep, landing, launchPrice, managersOn, oddsFor, postManager, scoreCheck, settleLaunch, staminaFor, startLaunch, tickCrew, wakeCat } from '../src/engine/crew';
 import { deliveredGain, dispatchRechargeCost, powerPerSec, restedPowerPerSec } from '../src/engine/economy';
 import { reserveCapacity } from '../src/engine/arbitrage';
 import { creditOffline } from '../src/engine/offline';
@@ -107,23 +107,71 @@ describe('managers', () => {
   });
 });
 
+/** A whole launch at one skill level: `grade` on every check. */
+const launch = (s: ReturnType<typeof city>, grade: number, income = 0, rand?: () => number) => {
+  if (!startLaunch(s, rand)) return null;
+  for (let i = 0; i < WINDUPS + BOOSTS; i++) scoreCheck(s, grade);
+  return settleLaunch(s, income)!;
+};
+const dice = (seed: number) => () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
+
 describe('the Catapult', () => {
   it('pays the published odds, and the distance always matches the zone', () => {
-    let seed = 7;
-    const rand = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
-    TAPS.forEach((tap, grade) => {
+    const rand = dice(7);
+    LUCK.forEach((row) => {
       const seen = [0, 0, 0, 0];
       const n = 20_000;
       for (let i = 0; i < n; i++) {
-        const s = city();
-        s.crew.launched = 1;
-        const r = launch(s, grade, 0, rand)!;
+        const r = landing({ roll: rand(), pick: 0, floor: 0, luck: row.at, checks: 0 });
         expect(Math.floor(r.distance / CREW.ZONE_LENGTH)).toBe(r.rarity);
         seen[r.rarity]++;
       }
-      tap.odds.forEach((o, i) => expect(Math.abs((100 * seen[i]) / n - o)).toBeLessThan(1.2));
-      expect(tap.odds.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(100);
+      row.odds.forEach((o, i) => expect(Math.abs((100 * seen[i]) / n - o)).toBeLessThan(1.2));
+      expect(row.odds.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(100);
     });
+  });
+
+  it('never carries an urn less far for more luck', () => {
+    const rand = dice(11);
+    for (let i = 0; i < 3000; i++) {
+      const p = { roll: rand(), pick: 0, floor: i % 3, luck: 0, checks: 0 };
+      let far = 0;
+      for (let luck = 0; luck <= MAX_LUCK; luck++) {
+        const d = landing(p, luck).distance;
+        expect(d).toBeGreaterThanOrEqual(far - 1e-6);
+        far = d;
+      }
+    }
+  });
+
+  it('turns skill checks into luck, and stops counting after the last', () => {
+    const s = city();
+    startLaunch(s);
+    for (let i = 0; i < 20; i++) scoreCheck(s, 0);
+    expect(s.crew.pending).toMatchObject({ luck: MAX_LUCK, checks: WINDUPS + BOOSTS });
+    expect(oddsFor(MAX_LUCK)[3]).toBeGreaterThan(oddsFor(0)[3] * 10);
+  });
+
+  it('keeps an urn in the air through a reload, with the same roll', () => {
+    const s = city();
+    startLaunch(s, () => 0.8);
+    scoreCheck(s, 0);
+    const back = hydrate(validateSave(JSON.parse(JSON.stringify(serialize(s)))));
+    expect(back.crew.pending).toEqual(s.crew.pending);
+    expect(back.crew.launches).toBe(s.crew.launches);
+    expect(startLaunch(back)).toBeNull(); // one at a time
+    expect(settleLaunch(back, 0)).toEqual(settleLaunch(s, 0));
+    expect(settleLaunch(back, 0)).toBeNull();
+  });
+
+  it('stays 1 in 50 for a Legendary at best, even with a guarantee', () => {
+    const rand = dice(23);
+    for (const floor of [0, 1, 2]) {
+      let best = 0;
+      for (let i = 0; i < 50_000; i++) if (landing({ roll: rand(), pick: 0, floor, luck: MAX_LUCK, checks: 0 }).rarity === 3) best++;
+      expect(best / 50_000).toBeGreaterThan(0.017);
+      expect(best / 50_000).toBeLessThan(0.023);
+    }
   });
 
   it('makes the first launch Rare or better and keeps its Epic guarantee', () => {
@@ -156,8 +204,10 @@ describe('the Catapult', () => {
     expect(s.credits).toBe(0);
   });
 
-  it('grades the tap by distance from centre', () => {
-    expect([0, 0.13, -0.2, 0.5, 0.9, -1].map(tapGrade)).toEqual([0, 0, 1, 2, 3, 3]);
+  it('grades taps by how far off they are', () => {
+    expect([0, 0.13, -0.2, 0.5, 0.9, -1].map(dialGrade)).toEqual([0, 0, 1, 2, 3, 3]);
+    expect([0, -0.05, 0.1, 0.2, 0.5].map(boostGrade)).toEqual([0, 0, 1, 2, 3]);
+    expect(GRADES.at(-1)!.points).toBe(0);
   });
 });
 
@@ -174,10 +224,11 @@ describe('crew saves', () => {
     const raw = JSON.parse(JSON.stringify(serialize(city())));
     delete raw.crew;
     expect(hydrate(validateSave(raw)).crew.launches).toBe(CREW.START_LAUNCHES);
-    raw.crew = { roster: { nobody: 3, purrcules: 99, catlas: -1, constructor: 2 }, posts: { 0: 'purrcules', 1: 'purrcules', 9: 'purrcules' }, launches: 'x', pity: NaN };
+    raw.crew = { roster: { nobody: 3, purrcules: 99, catlas: -1, constructor: 2 }, posts: { 0: 'purrcules', 1: 'purrcules', 9: 'purrcules' }, launches: 'x', pity: NaN, pending: { roll: 7, pick: 'x', floor: 9, luck: 1e9 } };
     const c = hydrate(validateSave(raw)).crew;
     expect(c.roster).toEqual({ purrcules: CREW.MAX_LEVEL });
     expect(c.posts).toEqual({ 0: 'purrcules' });
+    expect(c.pending).toEqual({ roll: 1 - 1e-9, pick: 0, floor: 2, luck: MAX_LUCK, checks: 0 });
     expect([c.launches, c.pity]).toEqual([CREW.START_LAUNCHES, 0]);
   });
 });

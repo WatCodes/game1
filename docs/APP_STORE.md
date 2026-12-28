@@ -343,6 +343,12 @@ non-personalized decision.
   The rating has been updated and the app resubmitted for review.
   ```
 
+  ⚠️ **Don't paste that last paragraph from 1.0.6 on.** The Catapult is a randomized
+  reward, so "no randomized rewards" is no longer true. Answer the age rating questions
+  again with it in mind: launches come from time, the daily tribute, videos, social gifts
+  and earned Credits, never money, and the odds are on screen. Spending earned Credits on a
+  random draw is the part Apple is likeliest to question.
+
   Consider adding a condensed version of the middle paragraph to the **App Review
   notes** permanently, so a future reviewer meets the explanation before forming a
   view of the desk.

@@ -116,6 +116,14 @@ export const CONFIG = {
   AD_CREW_STAGE_FRACTION: 0.25, // share of a Wonder stage a hired crew builds
   AD_CREW_COOLDOWN_SECONDS: 900,
   AD_ASCEND_KP_BONUS: 0.25, // extra Kardashev Points, on the ones just earned. 0.5 cut the whole climb by nearly half
+  // Videos with a daily allowance: `limit` a day, `wait` seconds apart.
+  AD_SLOTS: {
+    currency: { limit: 3, wait: 1200 },
+    launch: { limit: 3, wait: 1800 }, // an extra Catapult launch; the odds inside never change
+  },
+  AD_CURRENCY_SECONDS: 1200, // your own output, as Credits or research: twice a Hermes crate
+  SOCIAL_SECONDS: 1200, // Credits for visiting one of the social accounts, once each
+  SOCIAL_LAUNCHES: 1, // …and this many Catapult launches
   // The Patron (docs/LEGACY.md): finished ads unlock permanent multipliers.
   PATRON_TIER1_ADS: 10, // ×2 Credits for good
   PATRON_TIER2_ADS: 20, // ×2 Research for good

@@ -205,7 +205,7 @@ const armAngle = (arm: number) => -2.5 + arm * 1.75; // cocked back → thrown f
 /** Where the cup holds the urn. */
 const cup = (arm: number, x: number, y: number): [number, number] => [x + 12 + Math.cos(armAngle(arm)) * 78, y - 46 + Math.sin(armAngle(arm)) * 78];
 
-function urn(c: C2D, x: number, y: number, s: number, rot: number, cracks: number, t: number) {
+export function urn(c: C2D, x: number, y: number, s: number, rot: number, cracks: number, t: number) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);

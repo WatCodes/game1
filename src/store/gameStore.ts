@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, PendingLaunch, TradeRecord } from '../engine/types';
-import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark } from '../engine/adOffers';
+import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark, adSlotLeft, currencyAdAmount, hasResearchLeft, spendAdSlot } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
 import { getTier } from '../content/tiers';
@@ -46,6 +46,8 @@ import {
 } from '../engine/arbitrage';
 import { effectiveRoutePct, effectiveSellPct, isUnlocked, setRail } from '../engine/unlocks';
 import { nextObjective, type Objective } from '../engine/objectives';
+import { claimSocial, socialAmount } from '../engine/socials';
+import { SOCIALS } from '../content/monetization';
 import { showRewardedAd, shouldGrantReward, type RewardResult } from '../platform/ads';
 import { buyGift, canBuyGift, giftCost, giftLevel, isGiftUnlocked, kpBalance } from '../engine/pantheon';
 import { patronCapReached, patronCountedToday, patronTier, recordFinishedAd } from '../engine/patron';
@@ -250,6 +252,7 @@ export interface DisplaySnapshot {
     refillIn: number | null; // seconds to the next free launch; null when full
     launched: number;
     price: Num; // CR for an extra launch
+    video: { left: number; wait: number }; // launches a video can still pay today
     pityIn: number; // Epic or better is guaranteed within this many launches
     allAsleep: boolean;
   };
@@ -302,6 +305,13 @@ export interface DisplaySnapshot {
   ascend: { can: boolean; projected: number; nextEra: string; nextScale: string };
   dispatch: { charge: number; canFire: boolean; hasGeneration: boolean; peakActive: boolean; peakLeft: number };
   ads: { canWatch: boolean; cooldownLeft: number; offer: AdOfferKind | null; amount: Num; canStorm: boolean; crewWork: Num; crewIn: number };
+  /** docs/ADS.md */
+  gifts: {
+    studying: boolean; // research is still worth having
+    video: { left: number; limit: number; wait: number; credits: Num; research: Num };
+    social: Num;
+    visited: Id[];
+  };
   tutorial: ReturnType<typeof tutorialSnapshot>;
   /** Channels fired this session. The altar beat watches it; nothing is saved. */
   dispatchCount: number;
@@ -506,6 +516,18 @@ function buildDisplay(s: GameState): DisplaySnapshot {
       crewWork: crewWork(s),
       crewIn: s.ads.crewCooldown,
     },
+    gifts: {
+      studying: hasResearchLeft(s),
+      video: {
+        left: adSlotLeft(s, 'currency'),
+        limit: CONFIG.AD_SLOTS.currency.limit,
+        wait: s.ads.slots.currency.wait,
+        credits: currencyAdAmount(s, 'credits'),
+        research: currencyAdAmount(s, 'research'),
+      },
+      social: socialAmount(s),
+      visited: s.socials,
+    },
     credits: s.credits,
     boosts: { ...s.boosts },
     shop: buildShopView(s),
@@ -547,6 +569,7 @@ function buildCrewView(s: GameState, mods: ReturnType<typeof researchModifiers>)
     refillIn: s.crew.launches >= CREW.LAUNCH_REFILL_MAX ? null : CREW.LAUNCH_REFILL_SECONDS - s.crew.refill,
     launched: s.crew.launched,
     price: launchPrice(restedIncome(s, mods)),
+    video: { left: adSlotLeft(s, 'launch'), wait: s.ads.slots.launch.wait },
     pityIn: Math.max(1, CREW.PITY - s.crew.pity),
     allAsleep: working.length > 0 && working.every((x) => x.asleep),
   };
@@ -719,7 +742,7 @@ interface GameStore {
     settleLaunch: () => LaunchResult | null;
     buyLaunch: () => boolean;
     /** Preview builds only — see CrewPanel. */
-    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend') => void;
+    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend' | 'waits') => void;
     buyGridLane: (lane: GridLane) => void;
     buyResearchNode: (id: Id) => boolean;
     buyPantheonGift: (id: Id) => boolean;
@@ -756,6 +779,9 @@ interface GameStore {
     watchForStorm: () => Promise<boolean>;
     watchForCrew: () => Promise<boolean>;
     watchForAscendBonus: () => Promise<boolean>;
+    watchForCurrency: (kind: 'credits' | 'research') => Promise<boolean>;
+    watchForLaunch: () => Promise<boolean>;
+    visitSocial: (id: Id) => void;
     dismissAdOffer: () => void;
     creditAwayTime: () => void;
     reportSaveFailure: () => void;
@@ -980,6 +1006,7 @@ export const useGame = create<GameStore>((set) => {
           previewRig = true;
           game.crew.launches += 1;
         }
+        if (kind === 'waits') Object.values(game.ads.slots).forEach((slot) => (slot.wait = 0));
         if (kind === 'tired') Object.keys(game.sources).forEach((_, slot) => (game.crew.energy[slot] = 0));
         refresh();
       },
@@ -1264,6 +1291,32 @@ export const useGame = create<GameStore>((set) => {
           set({ cinematic: { ...cinematic, bonusTaken: true } });
           return true;
         }),
+      watchForCurrency: (kind) => {
+        if (adSlotLeft(game, 'currency') <= 0 || game.ads.slots.currency.wait > 0) return Promise.resolve(false);
+        const amount = currencyAdAmount(game, kind); // what the button said
+        return withAd(() => {
+          if (!spendAdSlot(game, 'currency')) return false;
+          grantOffer(game, kind, amount);
+          pushToast('info', `+${formatShort(amount)} ${kind === 'research' ? 'RP' : 'CR'}`, 'Thanks for watching');
+          return true;
+        });
+      },
+      watchForLaunch: () => {
+        if (adSlotLeft(game, 'launch') <= 0 || game.ads.slots.launch.wait > 0) return Promise.resolve(false);
+        return withAd(() => {
+          if (!spendAdSlot(game, 'launch')) return false;
+          game.crew.launches += 1;
+          return true;
+        });
+      },
+      visitSocial: (id) => {
+        const amount = claimSocial(game, id);
+        if (amount <= 0) return;
+        const name = SOCIALS.find((x) => x.id === id)?.name;
+        pushToast('info', `+${formatShort(amount)} CR and a launch`, `Thanks for visiting us on ${name}`);
+        saveToStorage(game);
+        refresh();
+      },
       dismissAdOffer: () => {
         clearOffer(game);
         refresh();

@@ -3,14 +3,14 @@
  * Bump `id` when there is something worth stopping them for. Four lines at most.
  */
 export const WHATS_NEW = {
-  id: '1.0.5',
-  title: 'The Grand Reopening',
-  line: 'Same save, same cats. Everything else has been rebuilt.',
+  id: '1.0.6',
+  title: 'Launch Day',
+  line: 'The cats need managers. The managers arrive by catapult.',
   items: [
-    { art: 'wonder', title: 'Eight new Wonders', text: 'Every age builds its own, piece by piece.' },
-    { art: 'colony', title: 'Meet the colony', text: 'Every cat has a name now. Walter has hats.' },
-    { art: 'spark', title: 'Spark mice', text: 'See one run past? Catch it.' },
-    { art: 'gods', title: 'The Pantheon', text: 'Spend Kardashev Points on gifts that last forever.' },
+    { art: 'tired', title: 'Cats get tired', text: 'Tap a sleeping one to put it back to work.' },
+    { art: 'urn', title: 'The Catapult', text: 'Nail the timing, fling an urn, smash it open.' },
+    { art: 'manager', title: 'Eleven managers', text: 'They keep the cats awake and boost their power.' },
+    { art: 'gifts', title: 'More free Credits', text: 'New daily videos, all counting toward ×2 forever.' },
   ],
 } as const;
 export type WhatsNewArt = (typeof WHATS_NEW.items)[number]['art'];

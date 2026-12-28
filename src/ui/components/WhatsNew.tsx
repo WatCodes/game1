@@ -3,11 +3,11 @@ import { WHATS_NEW, type WhatsNewArt } from '../../content/whats-new';
 import { game } from '../../store/gameStore';
 import { storageRead, storageWrite } from '../../platform/storage';
 import { fx } from '../feedback';
-import { ageFor } from '../world/ages';
-import { CALM, catFront, FURS, WALTER_FUR } from '../world/cat';
+import { CALM, catFront, catLoaf, FURS, WALTER_FUR } from '../world/cat';
 import { boltPath, ink, type C2D } from '../world/ink';
+import { heroFur } from '../world/heroes';
+import { urn } from '../world/launch';
 import { paintSpark } from '../world/props';
-import { paintWonder } from '../world/wonders';
 import { introSeen } from './IntroOverlay';
 import { Sprite } from './Sprite';
 
@@ -19,25 +19,21 @@ export const hasNews = () => introSeen() && game.stats.lifetimePower > 0 && stor
 
 const face = (t: number) => ({ ...CALM, blink: t % 3.6 < 0.15 ? 1 : 0 });
 const ART: Record<WhatsNewArt, (c: C2D, t: number) => void> = {
-  wonder: (c, t) => {
-    c.translate(0, -5);
-    c.scale(0.4, 0.4);
-    paintWonder(c, ageFor(4), 4, 0, 0, 1, t);
+  tired: (c, t) => {
+    c.translate(0, -6);
+    c.scale(0.85, 0.95);
+    catLoaf(c, FURS[0], t);
   },
-  colony: (c, t) => {
-    c.translate(0, 14);
-    c.scale(0.8, 0.8);
-    catFront(c, { ...FURS[0], hat: 'laurel' }, { t, face: face(t) });
+  urn: (c, t) => urn(c, 0, -26, 0.5, Math.sin(t * 2.2) * 0.22, 0, t),
+  manager: (c, t) => {
+    c.translate(0, 2);
+    c.scale(0.6, 0.6);
+    catFront(c, heroFur('purrseus')!, { t, face: face(t) });
   },
-  spark: (c, t) => {
+  gifts: (c, t) => {
     c.translate(3, -16);
     c.scale(1.15, 1.15);
     paintSpark(c, t * 11, true, t);
-  },
-  gods: (c, t) => {
-    c.translate(0, 18);
-    c.scale(0.78, 0.78);
-    catFront(c, { coat: '#ffffff', shade: '#ccd3e6', eye: '#5cc8f2', hat: 'thunder' }, { t, face: face(t) });
   },
 };
 const rider = (c: C2D, t: number) => {

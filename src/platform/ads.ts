@@ -1,6 +1,14 @@
 import { ADS, TEST_AD_UNITS } from '../content/monetization';
 import { isNative, nativePlugin, platformName } from './native';
 import { storageRead, storageWrite } from './storage';
+import { PREVIEW } from './preview';
+
+/**
+ * `VITE_TEST_ADS=1` builds a copy that only ever asks for Google's test ads, for
+ * trying on your own phone: watching live ads on your own account can get it
+ * suspended. It can only turn test ads on, never off.
+ */
+export const TEST_ADS = ADS.testing || import.meta.env.VITE_TEST_ADS === '1';
 
 export type RewardResult = 'rewarded' | 'dismissed' | 'unavailable';
 
@@ -19,7 +27,7 @@ export function shouldGrantReward(result: RewardResult): boolean {
 
 /** True when a real rewarded ad can plausibly be shown (drives UI wording). */
 export function adsAvailable(): boolean {
-  return isNative();
+  return isNative() || PREVIEW;
 }
 
 /**
@@ -291,7 +299,7 @@ async function prepareWithRetry(adMob: AdMobPlugin, opts: unknown): Promise<void
  * already grants the player their reward (see `shouldGrantReward`).
  */
 function misconfigured(adId: string): boolean {
-  return !ADS.testing && TEST_AD_UNITS.includes(adId);
+  return !TEST_ADS && TEST_AD_UNITS.includes(adId);
 }
 
 /**
@@ -324,6 +332,7 @@ function note(stage: string, detail?: unknown): void {
  * failure path resolves to `unavailable`, which still grants the bonus.
  */
 export async function showRewardedAd(): Promise<RewardResult> {
+  if (PREVIEW && !isNative()) return 'rewarded'; // no video to play, but the rest behaves as if one had
   // "AdMob" is the identifier the native plugin registers itself under, not an
   // npm package name — see nativePlugin().
   const adMob = nativePlugin<AdMobPlugin>('AdMob');
@@ -351,7 +360,7 @@ export async function showRewardedAd(): Promise<RewardResult> {
     }
     await prepareWithRetry(adMob, {
       adId,
-      isTesting: ADS.testing,
+      isTesting: TEST_ADS,
       // No advertising identifier, no ATT prompt — see ADS.nonPersonalized.
       npa: ADS.nonPersonalized,
     });

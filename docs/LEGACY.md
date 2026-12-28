@@ -41,7 +41,8 @@ the store's `countFinishedAd`.
   missing ad (web build, no fill). Saved immediately after counting.
 - **Daily cap: 6** counted per local day, so the unlock spans a few visits.
 - No button of its own: every placement already pays something, and each
-  finished ad also counts here.
+  finished ad also counts here. A ×2 button in the courtyard shows the progress and
+  opens the Agora, until both gifts are won.
 - **Not built yet: the $1.99 shortcut.** In-app purchases need the Paid Apps
   Agreement, banking and tax forms in App Store Connect (account-holder steps)
   and a StoreKit plugin. Add as a separate release once those exist.

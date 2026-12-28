@@ -149,6 +149,13 @@ export interface PendingLaunch {
   checks: number; // how many have been taken
 }
 
+export type AdSlot = 'currency' | 'launch';
+export interface AdSlotState {
+  day: string; // local day `used` counts for
+  used: number;
+  wait: number; // seconds until the next one
+}
+
 export interface GameState {
   version: number;
   tier: number;
@@ -216,6 +223,7 @@ export interface GameState {
     prize: Num; // what a `spark` offer pays; 0 otherwise
     stormCooldown: number; // seconds until an ad can call the next storm
     crewCooldown: number; // seconds until an ad can hire the next Wonder crew
+    slots: Record<AdSlot, AdSlotState>; // videos with a daily allowance
   };
   daily: { lastClaimDay: string; streak: number }; // local YYYY-MM-DD
   // docs/LEGACY.md — everything below survives ascension.
@@ -223,6 +231,7 @@ export interface GameState {
   pantheon: Record<Id, number>; // gift id → level bought
   patron: { ads: number; day: string; today: number }; // finished ads: total, and today's count
   quests: Id[]; // quest ids completed, in order
+  socials: Id[]; // accounts visited, each paid once
   crew: CrewState;
   achievements: Id[]; // earned records — permanent, +bonus each
   lastSaved: number; // epoch ms

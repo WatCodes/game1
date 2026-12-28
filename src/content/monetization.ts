@@ -65,8 +65,19 @@ export const TEST_AD_UNITS: readonly string[] = [
  * Ads are rewarded-only, by design — Wyatt's brief: no interstitials, nothing
  * that interrupts. The player always opts in for something concrete.
  */
-export const PRODUCTS = {
-  removeAds: 'electriccats.removeads',
-  creditsSmall: 'electriccats.credits.small',
-  creditsLarge: 'electriccats.credits.large',
-} as const;
+export interface Social {
+  id: string;
+  name: string;
+  /** Null hides the row. Fill in the real account's address to switch it on. */
+  url: string | null;
+}
+
+/**
+ * A one-time gift for opening each account. It is for the visit, and the wording
+ * says so: no platform tells us who followed, and Meta forbids rewarding a like.
+ */
+export const SOCIALS: readonly Social[] = [
+  { id: 'tiktok', name: 'TikTok', url: null },
+  { id: 'instagram', name: 'Instagram', url: null },
+  { id: 'youtube', name: 'YouTube', url: null },
+];

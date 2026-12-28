@@ -1,6 +1,6 @@
-import type { AdOfferKind, CrewState, DeskState, GameState, Id, Num, ReserveState, TradeRecord } from '../engine/types';
+import type { AdOfferKind, AdSlot, AdSlotState, CrewState, DeskState, GameState, Id, Num, ReserveState, TradeRecord } from '../engine/types';
 import { CONFIG } from '../content/config';
-import { SAVE_VERSION, createInitialState, defaultDesk } from '../engine/state';
+import { SAVE_VERSION, createInitialState, defaultAdSlots, defaultDesk } from '../engine/state';
 import { reapplyPurchasedEffects } from '../engine/research';
 import { generationPerSec } from '../engine/economy';
 import { stagesCompleted } from '../engine/megaproject';
@@ -14,6 +14,7 @@ import { HAT_IDS } from '../content/wardrobe';
 import { CREW, MANAGER_BY_ID, MAX_LUCK } from '../content/crew';
 import { defaultCrew } from '../engine/crew';
 import { QUESTS } from '../content/quests';
+import { SOCIALS } from '../content/monetization';
 import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
 
 const SAVE_KEY = 'kardashev:v1';
@@ -56,7 +57,7 @@ export interface SaveData {
   // Optional on purpose: saves written before 1.0.1 have no `ads` field, and
   // they must keep loading. `hydrate` supplies defaults; `validateSave`
   // deliberately does not require it.
-  ads?: { boostCooldown: number; nextOfferIn: number; offer: AdOfferKind | null; offerLeft: number; stormCooldown?: number; crewCooldown?: number };
+  ads?: { boostCooldown: number; nextOfferIn: number; offer: AdOfferKind | null; offerLeft: number; stormCooldown?: number; crewCooldown?: number; slots?: GameState['ads']['slots'] };
   daily: { lastClaimDay: string; streak: number };
   // docs/LEGACY.md (1.0.5). Optional like `ads`: absent on older saves, which
   // hydrate with nothing spent, no gifts, no Patron ads and no quests done.
@@ -64,6 +65,8 @@ export interface SaveData {
   pantheon?: Record<Id, number>;
   patron?: { ads: number; day: string; today: number };
   quests?: Id[];
+  // Accounts visited (docs/ADS.md). Optional like `ads`.
+  socials?: Id[];
   // docs/CREW.md. Optional like `ads`. Energy is not saved: cats load rested.
   crew?: Omit<CrewState, 'energy' | 'nap'>;
   achievements: Id[];
@@ -154,6 +157,21 @@ function hydrateCrew(raw: unknown): CrewState {
   return c;
 }
 
+function hydrateAdSlots(raw: unknown): Record<AdSlot, AdSlotState> {
+  const slots = defaultAdSlots();
+  if (!isRecord(raw)) return slots;
+  for (const k of Object.keys(slots) as AdSlot[]) {
+    const v = raw[k];
+    if (!isRecord(v)) continue;
+    slots[k] = {
+      day: typeof v.day === 'string' ? v.day : '',
+      used: Math.max(0, Math.floor(finiteOr(v.used, 0))),
+      wait: Math.max(0, Math.min(CONFIG.AD_SLOTS[k].wait, finiteOr(v.wait, 0))),
+    };
+  }
+  return slots;
+}
+
 function hydrateDesk(raw: unknown): DeskState {
   const d = defaultDesk();
   if (!isRecord(raw)) return d;
@@ -225,12 +243,13 @@ export function serialize(s: GameState): SaveData {
     relay: { ...s.relay },
     credits: s.credits,
     boosts: { ...s.boosts },
-    ads: { ...s.ads },
+    ads: { ...s.ads, slots: { currency: { ...s.ads.slots.currency }, launch: { ...s.ads.slots.launch } } },
     daily: { ...s.daily },
     kpSpent: s.kpSpent,
     pantheon: { ...s.pantheon },
     patron: { ...s.patron },
     quests: [...s.quests],
+    socials: [...s.socials],
     crew: {
       posts: { ...s.crew.posts },
       roster: { ...s.crew.roster },
@@ -366,6 +385,7 @@ export function hydrate(save: SaveData): GameState {
     prize: 0,
     stormCooldown: Math.max(0, finiteOr(save.ads?.stormCooldown, 0)),
     crewCooldown: Math.max(0, finiteOr(save.ads?.crewCooldown, 0)),
+    slots: hydrateAdSlots(save.ads?.slots),
   };
   s.daily = {
     lastClaimDay: typeof save.daily?.lastClaimDay === 'string' ? save.daily.lastClaimDay : '',
@@ -380,6 +400,7 @@ export function hydrate(save: SaveData): GameState {
     today: Math.max(0, Math.floor(finiteOr(save.patron?.today, 0))),
   };
   s.crew = hydrateCrew(save.crew);
+  s.socials = Array.isArray(save.socials) ? SOCIALS.map((x) => x.id).filter((id) => save.socials!.includes(id)) : [];
   const knownQuests = new Set(QUESTS.map((q) => q.id));
   s.quests = Array.isArray(save.quests) ? save.quests.filter((id) => knownQuests.has(id)) : [];
   const knownAchievements = new Set(ACHIEVEMENTS.map((a) => a.id));

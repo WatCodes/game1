@@ -7,13 +7,14 @@ import { atEvent, fx } from '../feedback';
 import { RARITY_COLOR } from '../world/heroes';
 import { HeroPortrait } from './HeroPortrait';
 import { CatapultIcon } from './icons';
+import { PLAY, useVideo } from '../hooks/useVideo';
 
 /**
  * Preview builds (`VITE_PREVIEW=1`) get test tools so the launch can be tried
  * over and over. Substituted at build time like DEV_MODE: absent from the
  * shipped bundle, not hidden in it.
  */
-const PREVIEW = import.meta.env.DEV || import.meta.env.VITE_PREVIEW === '1';
+const TOOLS = import.meta.env.DEV || import.meta.env.VITE_PREVIEW === '1';
 
 export function effectText(id: Id, level: number): string {
   const r = MANAGER_BY_ID[id].rarity;
@@ -33,10 +34,11 @@ function RarityTag({ r }: { r: Rarity }) {
 export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
   const crew = useGame((s) => s.display.crew);
   const credits = useGame((s) => s.display.credits);
-  const { postManager, buyLaunch, previewTool } = useGame((s) => s.actions);
+  const { postManager, buyLaunch, previewTool, watchForLaunch } = useGame((s) => s.actions);
   const [picked, setPicked] = useState<Id | null>(null);
   const [showOdds, setShowOdds] = useState(false);
   const ready = crew.launches > 0;
+  const [watching, watch] = useVideo(watchForLaunch, fx.upgrade);
   const met = MANAGERS.filter((m) => crew.roster[m.id]).length;
 
   return (
@@ -52,6 +54,11 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
         <button className={`btn btn-gold mt-3 w-full pb-3.5 pt-2.5 font-display text-[19px] ${ready ? 'sheen' : ''}`} disabled={!ready} onClick={onLaunch}>
           {ready ? `Launch! (${crew.launches} ready)` : 'No launches ready'}
         </button>
+        {!ready && crew.video.left > 0 && (
+          <button className="btn btn-gold mt-2 w-full pb-2.5 pt-1.5 font-display text-[15px]" disabled={watching || crew.video.wait > 0} onClick={watch}>
+            {crew.video.wait > 0 ? `Next video launch in ${formatTime(Math.ceil(crew.video.wait))}` : `${PLAY}${PLAY ? 'Watch for a launch' : 'Take a free launch'} (${crew.video.left} left today)`}
+          </button>
+        )}
         {!ready && (
           <button
             className="btn btn-blue mt-2 w-full pb-2.5 pt-1.5 font-display text-[15px]"
@@ -157,11 +164,11 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
         </ul>
       </div>
 
-      {PREVIEW && (
+      {TOOLS && (
         <div className="card p-3">
           <h2 className="font-display text-[16px] text-danger">Preview tools</h2>
           <div className="mt-2 grid grid-cols-2 gap-1.5 text-[12.5px]">
-            {([['launches', '+10 launches'], ['credits', '+10 min of CR'], ['tired', 'Tire every cat'], ['legend', 'Rig a Legendary']] as const).map(([k, t]) => (
+            {([['launches', '+10 launches'], ['credits', '+10 min of CR'], ['tired', 'Tire every cat'], ['legend', 'Rig a Legendary'], ['waits', 'Skip video waits']] as const).map(([k, t]) => (
               <button key={k} className="btn min-h-[46px] px-1" onClick={() => previewTool(k)}>{t}</button>
             ))}
           </div>

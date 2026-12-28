@@ -107,6 +107,7 @@ export const HELP_SECTIONS: HelpSection[] = [
     title: 'The Agora',
     body: [
       'Credits buy speed, never progress. Everything here is a shortcut.',
+      'Finish 10 videos, anywhere in the game, and the Patron doubles your Credits forever. At 20 your research doubles too. Six count each day.',
       'The daily tribute grows on a streak. Miss one day and it is forgiven; miss two and it resets.',
     ],
   },

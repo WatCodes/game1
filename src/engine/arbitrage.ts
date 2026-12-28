@@ -3,7 +3,7 @@ import { CONFIG } from '../content/config';
 import { canAfford } from './formulas';
 import { gridPrice } from './market';
 import { isUnlocked } from './unlocks';
-import { powerPerSec } from './economy';
+import { restedPowerPerSec } from './economy';
 
 /**
  * The Market (rail panel, formerly the Arbitrage Desk in the Agora). Buy Watts
@@ -37,7 +37,7 @@ export function arbitrageUnlocked(s: GameState): boolean {
  *  run instead of needing a per-tier table. Cell upgrades widen the window. */
 export function reserveCapacity(s: GameState): Num {
   const seconds = CONFIG.RESERVE_CAPACITY_SECONDS * (1 + CONFIG.DESK_CELL_STEP * s.desk.cellLevel);
-  return Math.max(0, powerPerSec(s)) * seconds;
+  return Math.max(0, restedPowerPerSec(s)) * seconds;
 }
 
 /** Round-trip efficiency, improved by chemistry upgrades. */

@@ -1,12 +1,15 @@
 import { memo, useEffect, useRef } from 'react';
-import { useGame, type SourceView } from '../../store/gameStore';
+import { useGame, type CrewSlotView, type SourceView } from '../../store/gameStore';
 import { formatPower, formatShort } from '../../engine/format';
+import { MANAGER_BY_ID } from '../../content/crew';
+import { bioFor } from '../world/roster';
 import { atEvent, fx } from '../feedback';
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { CoinIcon, LockIcon } from './icons';
+import { HeroPortrait } from './HeroPortrait';
 import { StationSprite } from './StationSprite';
 
-export const SourceRow = memo(function SourceRow({ src, slot, tier, credits }: { src: SourceView; slot: number; tier: number; credits: number }) {
+export const SourceRow = memo(function SourceRow({ src, slot, tier, credits, crew }: { src: SourceView; slot: number; tier: number; credits: number; /** Absent until cats start to tire. */ crew?: CrewSlotView }) {
   const buySource = useGame((s) => s.actions.buySource);
   const toggleAutomation = useGame((s) => s.actions.toggleAutomation);
 
@@ -76,6 +79,7 @@ export const SourceRow = memo(function SourceRow({ src, slot, tier, credits }: {
         </div>
           </div>
       {warn && <p className="mt-1.5 text-[12px] leading-snug text-danger">The next one costs more to run than it makes. Push to the ×2, or research efficiency.</p>}
+      {crew && src.owned > 0 && <Shift crew={crew} cat={bioFor(src.id)?.name ?? 'Your cat'} />}
       <div className="mt-2.5 grid grid-cols-4 gap-1.5">
         <BuyButton label="Buy 1" cost={src.cost1} gain={src.gain1} affordable={credits >= src.cost1} main onBuy={() => buySource(src.id, 1)} />
         <BuyButton label="Buy 10" cost={src.cost10} gain={src.gain10} affordable={credits >= src.cost10} onBuy={() => buySource(src.id, 10)} />
@@ -99,6 +103,36 @@ export const SourceRow = memo(function SourceRow({ src, slot, tier, credits }: {
     </div>
   );
 });
+
+/** Who's on this line, how tired its cat is, and a way to wake it from here. */
+function Shift({ crew, cat }: { crew: CrewSlotView; cat: string }) {
+  const wake = useGame((s) => s.actions.wakeCat);
+  const lead = crew.helpers[0];
+  const boost = Math.round((crew.mult - 1) * 100);
+  return (
+    <div className="well mt-2 flex min-h-[38px] items-center gap-2 overflow-hidden px-2 text-[12px] font-extrabold">
+      {lead && <HeroPortrait id={lead} size={34} />}
+      <span className="min-w-0 flex-1 truncate text-ink-dim">
+        {lead ? MANAGER_BY_ID[lead].name : crew.asleep ? `${cat} is asleep` : 'No manager'}
+        {lead && boost > 0 && <span className="ml-1.5 text-ok">+{boost}%</span>}
+      </span>
+      {crew.asleep ? (
+        <button
+          className="btn btn-gold my-1 shrink-0 px-3 pt-0.5 font-display text-[14px]"
+          onClick={(e) => {
+            if (wake(crew.slot)) fx.wake(atEvent(e));
+          }}
+        >
+          Wake {cat}
+        </button>
+      ) : (
+        <div className="bar bar-slim w-20 shrink-0" role="img" aria-label={`Energy ${Math.ceil(crew.energy * 100)}%`}>
+          <span style={{ width: `${crew.energy * 100}%`, backgroundColor: crew.energy < 0.2 ? 'var(--danger)' : 'var(--ok)' }} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 function BuyButton({
   label,

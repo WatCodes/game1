@@ -1,8 +1,9 @@
 import { AGE_TOTAL, ageFor, GROUND_MARGIN, paintGround, type Age } from './ages';
-import { catFront, catLoaf, catRun, FURS, WALTER_FUR, type Face, type Fur } from './cat';
+import { CALM, catFront, catLoaf, catRun, FURS, WALTER_FUR, type Face, type Fur } from './cat';
 import type { HatId } from './hats';
 import { clamp, ell, hash, ink, INK, lerp, lightningPath, poly, rand, Spring, strokePts, TAU, type C2D } from './ink';
 import { paintAir, paintBowl, paintCatTree, paintHeat, paintLamp, paintRocket, paintSpark, paintStorm } from './props';
+import { heroFur } from './heroes';
 import { furFor } from './roster';
 import { paintAltar, paintPlot, paintStationBase, paintStationTop, stationArt, stationLevel, stationRise } from './stations';
 import { paintBuilders, paintWonder } from './wonders';
@@ -22,8 +23,9 @@ const PULL = 0.3;
 
 export interface WorldInput {
   tier: number;
-  /** `slot` is the source's place in its age, so a station never moves. `bonus` is its count multiplier. */
-  stations: { id: string; owned: number; slot: number; bonus: number }[];
+  /** `slot` is the source's place in its age, so a station never moves. `bonus` is its count
+   *  multiplier; `boss` the manager posted there. Sleep and energy: docs/CREW.md. */
+  stations: { id: string; owned: number; slot: number; bonus: number; asleep: boolean; energy: number; boss: string | null }[];
   /** Sources with nothing built yet. `ready` when one can be bought right now. */
   plots: { slot: number; ready: boolean }[];
   /** Power is flowing into the Wonder. */
@@ -42,7 +44,7 @@ export interface WorldInput {
 }
 
 /** What a tap landed on. */
-export type Hit = { kind: 'cat' } | { kind: 'spark'; gold: boolean } | { kind: 'bowl' } | { kind: 'plot' } | { kind: 'floor' };
+export type Hit = { kind: 'cat' } | { kind: 'station'; slot: number } | { kind: 'spark'; gold: boolean } | { kind: 'bowl' } | { kind: 'plot' } | { kind: 'floor' };
 
 interface Particle {
   kind: 'spark' | 'dust' | 'heart' | 'ring' | 'confetti' | 'word';
@@ -110,6 +112,14 @@ interface Station {
   owned: number;
   bonus: number;
   level: number;
+  asleep: boolean;
+  energy: number;
+  boss: string | null;
+  /** 0 → 1 as a new manager hops into place. */
+  bossIn: number;
+  bossMood: Mood;
+  /** Seconds to the next Z. */
+  snore: number;
   fur: Fur;
   x: number;
   y: number;
@@ -339,12 +349,19 @@ export class World {
         cur.owned = b.owned;
         cur.bonus = b.bonus;
         cur.level = stationLevel(b.owned);
+        if (b.boss !== cur.boss) this.posted(cur, b.boss);
+        if (cur.asleep && !b.asleep) this.woken(cur);
+        cur.asleep = b.asleep;
+        cur.energy = b.energy;
         continue;
       }
       this.stations.push({
         ...b,
         ...this.spot(b.slot),
         level: stationLevel(b.owned),
+        bossIn: 1,
+        bossMood: new Mood(),
+        snore: 0,
         fur: furFor(b.id, b.slot),
         drop: this.calm ? 0 : 1,
         dropV: 0,
@@ -468,6 +485,29 @@ export class World {
     this.emit({ kind: 'ring', x: s.x, y: s.y, size: 44, max: 0.45, color: '#ffce2e' });
   }
 
+  /** Up and working again, by a tap or by the manager. */
+  private woken(s: Station) {
+    s.mood.boop();
+    s.pop.kick(6);
+    s.rate = 3;
+    this.sparks(s.x, s.y - 40, 12, 0.8);
+    if (s.boss) s.bossMood.hop.kick(150);
+  }
+
+  private posted(s: Station, boss: string | null) {
+    s.boss = boss;
+    if (!boss) return;
+    s.bossIn = this.calm ? 1 : 0;
+    s.bossMood.happy = 2;
+    this.dust(this.bossAt(s).x, s.y + 12, 8);
+    this.confetti(s.x, s.y - 60, 20, 40);
+  }
+
+  /** A manager stands on the altar's side of the station, a step nearer. */
+  private bossAt(s: Station) {
+    return { x: s.x + (s.x < this.ax ? 45 : -45), y: s.y + 15 };
+  }
+
   /** A station doubles, or crosses one of its steps and visibly becomes something bigger. */
   private stepUp(s: Station, text: string) {
     s.pop.kick(9);
@@ -506,6 +546,8 @@ export class World {
     const jolt = (m: Mood, x: number, y: number) =>
       window.setTimeout(() => m.startle(peak ? 1.25 : 0.9), Math.hypot(x - this.ax, y - this.ay) * 0.9 + 30);
     for (const s of this.stations) {
+      if (s.boss) jolt(s.bossMood, s.x, s.y);
+      if (s.asleep) continue; // cats sleep through anything
       jolt(s.mood, s.x, s.y);
       s.rate = Math.min(4.5, s.rate + 2);
     }
@@ -587,6 +629,9 @@ export class World {
       }
       return { kind: 'spark', gold: run.gold };
     }
+    // A sleeping cat comes before anyone strolling past it.
+    const sleeper = this.stations.find((s) => s.asleep && Math.abs(x - s.x) < 52 && y < s.y + 32 && y > s.y - 92);
+    if (sleeper) return { kind: 'station', slot: sleeper.slot };
     const words = ['prrp', 'mrow', 'mlem', 'purr', 'hey'];
     const word = words[Math.floor(Math.random() * words.length)];
     for (const c of [...this.strollers].sort((a, b) => b.y - a.y)) {
@@ -605,7 +650,7 @@ export class World {
         this.love(s.mood, s.x, s.y, word);
         s.pop.kick(3);
         s.rate = Math.min(4, s.rate + 0.7);
-        return { kind: 'cat' };
+        return { kind: 'station', slot: s.slot };
       }
     }
     for (const pl of this.input.plots) {
@@ -681,7 +726,13 @@ export class World {
     for (const s of this.stations) {
       s.mood.step(dt);
       s.pop.step(dt);
-      s.rate += (1 - s.rate) * Math.min(1, dt * 0.9);
+      s.rate += ((s.asleep ? 0 : 1) - s.rate) * Math.min(1, dt * (s.asleep ? 5 : 0.9));
+      s.bossMood.step(dt);
+      s.bossIn = Math.min(1, s.bossIn + dt * 2.4);
+      if (s.asleep && s.drop <= 0 && (s.snore -= dt) <= 0) {
+        s.snore = this.calm ? 3 : 1.1;
+        this.emit({ kind: 'word', x: s.x + 16, y: s.y - 62, vx: 9, vy: -21, size: rand(15, 23), max: 1.9, color: '#cfe4ff', text: 'Z' });
+      }
       s.phase += dt * slow * s.rate * lerp(0.7, 1.5, this.input.pace);
       if (s.delay > 0) {
         s.delay -= dt;
@@ -914,6 +965,7 @@ export class World {
       ...(this.hasTree ? [{ y: this.spot(3).y, paint: () => this.paintTree() }] : []),
       ...(this.runner ? [{ y: this.runner.y, paint: () => this.paintRunner() }] : []),
       ...this.stations.map((s) => ({ y: s.y, paint: () => this.paintStation(s) })),
+      ...this.stations.filter((s) => s.boss && s.drop <= 0).map((s) => ({ y: this.bossAt(s).y, paint: () => this.paintBoss(s) })),
       ...this.strollers.map((c) => ({ y: c.y, paint: () => this.paintStroller(c) })),
     ];
     queue.sort((a, b) => a.y - b.y).forEach((q) => q.paint());
@@ -946,7 +998,7 @@ export class World {
       const mx = (x0 + x1) / 2;
       const my = (s.y + y1) / 2 + 20;
       ctx.lineCap = 'round';
-      for (const [w, c] of [[7.5, INK], [3, this.age.accent]] as const) {
+      for (const [w, c] of [[7.5, INK], [3, s.asleep ? '#7d86a8' : this.age.accent]] as const) {
         ctx.beginPath();
         ctx.moveTo(x0, s.y);
         ctx.quadraticCurveTo(mx, my, x1, y1);
@@ -954,6 +1006,7 @@ export class World {
         ctx.strokeStyle = c;
         ctx.stroke();
       }
+      if (s.asleep) continue; // nothing coming down the line
       const n = 2 + Math.min(4, Math.floor(Math.log2(s.owned + 1) / 1.5));
       for (let i = 0; i < n; i++) { // the power itself, on its way in
         const p = (s.phase * 0.42 + i / n) % 1;
@@ -1014,7 +1067,10 @@ export class World {
     const fall = s.drop * s.drop * 320;
     this.catShadow(s.x, s.y + (s.level >= 2 ? 6 : 0), (s.level >= 2 ? 50 : 42) * (1 - s.drop * 0.6));
     const [lx, ly] = this.look(s.x, s.y);
-    const face = s.mood.face(lx, ly);
+    let face = s.mood.face(lx, ly);
+    if (s.asleep) face = { ...CALM, blink: 1 };
+    // Eyelids first: the last fifth of a shift is mostly blinking.
+    else if (s.energy < 0.2 && face.shock < 0.1 && !face.happy) face.blink = Math.max(face.blink, 0.45 + 0.35 * Math.sin(this.t * 2.2));
     const q = clamp(s.pop.v, -0.25, 0.3);
     ctx.save();
     ctx.translate(s.x, s.y - fall);
@@ -1029,20 +1085,33 @@ export class World {
     ctx.restore();
   }
 
+  private paintBoss(s: Station) {
+    const { x, y } = this.bossAt(s);
+    const fur = heroFur(s.boss!);
+    if (!fur) return;
+    const [lx, ly] = this.look(x, y);
+    const up = (1 - s.bossIn) * (1 - s.bossIn) * 150;
+    this.catShadow(x, y, 17);
+    this.posed(x, y - up, 0.62 * this.snug, s.bossMood, () => catFront(this.ctx, fur, { t: this.t + s.slot, face: s.bossMood.face(lx, ly), side: s.x < this.ax ? 1 : -1 }));
+  }
+
   /** The count, on a little painted tag. Drawn after everything, so it's never hidden. */
   private paintTag(s: Station) {
     if (s.drop > 0) return;
     const { ctx } = this;
     const q = clamp(s.pop.v, -0.25, 0.3);
-    const text = `×${s.owned}`;
-    ctx.font = '13px "Bagel Fat One", sans-serif';
+    // Nobody coming to wake it: ask the player to.
+    const call = s.asleep && !s.boss;
+    const text = call ? 'Wake me!' : `×${s.owned}`;
+    ctx.font = `${call ? 15 : 13}px "Bagel Fat One", sans-serif`;
     ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     ctx.save();
     ctx.translate(s.x, s.y + (s.level >= 2 ? 25 : 17));
-    ctx.scale(1 + q * 0.8, 1 + q * 0.8);
+    const beat = call && !this.calm ? 1 + 0.07 * Math.sin(this.t * 7) : 1;
+    ctx.scale((1 + q * 0.8) * beat, (1 + q * 0.8) * beat);
     poly(ctx, [-w / 2, -8, w / 2, -8, w / 2 + 4, 1, w / 2, 10, -w / 2, 10, -w / 2 - 4, 1]);
-    ink(ctx, '#fff6e2', 2.6);
+    ink(ctx, call ? '#ffce2e' : '#fff6e2', 2.6);
     ctx.fillStyle = INK;
     ctx.fillText(text, 0, 6);
     ctx.restore();

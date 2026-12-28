@@ -65,6 +65,15 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    id: 'crew',
+    title: 'Managers',
+    body: [
+      'Cats tire while you play. A sleeping cat makes nothing until you tap it. They never sleep while the app is closed.',
+      'Managers wake cats for you and raise their output. Win them with the Catapult: the better your timing, the better your odds.',
+      'Win the same manager twice and it levels up. Managers keep their posts when you ascend.',
+    ],
+  },
+  {
     id: 'wonder',
     title: 'The Wonder',
     body: [

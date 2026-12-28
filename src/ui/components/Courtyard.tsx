@@ -37,6 +37,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
   const progress = useGame((s) => s.display.mega.progress);
   const building = useGame((s) => s.display.mega.routePct > 0 && s.display.pps > 0 && !s.display.mega.complete);
   const credits = useGame((s) => s.display.credits);
+  const crew = useGame((s) => s.display.crew);
   const hat = useGame((s) => s.display.hat);
   const twist = useGame((s) => s.display.tierTwist);
   const wantsSpark = useGame((s) => s.display.quest?.id === 'q-spark');
@@ -102,7 +103,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
   useEffect(() => {
     world.current?.sync({
       tier: devAgeOverride() ?? tier,
-      stations: sources.flatMap((s, slot) => (s.owned > 0 && slot < 4 ? [{ id: s.id, owned: s.owned, slot, bonus: s.milestoneMult }] : [])),
+      stations: sources.flatMap((s, slot) => (s.owned > 0 && slot < 4 ? [{ id: s.id, owned: s.owned, slot, bonus: s.milestoneMult, asleep: crew.slots[slot].asleep, energy: crew.slots[slot].energy, boss: crew.slots[slot].post }] : [])),
       plots: sources.flatMap((s, slot) => (s.owned > 0 || slot > 3 ? [] : [{ slot, ready: s.unlocked && credits >= s.cost1 }])),
       building,
       peak: dispatch.peakActive,
@@ -113,7 +114,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
       progress,
       pace: Math.min(1, Math.log10(1 + pps) / 12),
     });
-  }, [tier, sources, dispatch, progress, pps, building, credits, twist]);
+  }, [tier, sources, dispatch, progress, pps, building, credits, twist, crew]);
 
   useEffect(() => world.current?.wear((hat ?? undefined) as HatId | undefined), [hat]);
   // A sheet takes a moment to cover the scene; keep painting until it has.
@@ -154,6 +155,13 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
     if (hit.kind === 'spark') {
       const got = actions.catchSparkMouse(hit.gold);
       fx.caught(hit.gold, at, got ? `+${formatShort(Math.round(got.creditsGained))} CR` : undefined);
+    } else if (hit.kind === 'station') {
+      // Wakes a sleeper; petting one that's working perks it up a little.
+      if (actions.wakeCat(hit.slot) === 'woke') fx.wake(at);
+      else {
+        actions.petCat();
+        fx.boop();
+      }
     } else if (hit.kind === 'cat') {
       actions.petCat();
       fx.boop();
@@ -214,7 +222,7 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
     fx.channel(result.peak, at, `+${formatShort(Math.round(result.creditsGained))} CR`);
   }, [doDispatch]);
 
-  const status = !dispatch.hasGeneration ? 'Build a power source first' : dispatch.canFire ? 'Tap the bolt!' : null;
+  const status = crew.allAsleep ? 'Wake a cat first' : !dispatch.hasGeneration ? 'Build a power source first' : dispatch.canFire ? 'Tap the bolt!' : null;
 
   return (
     <div ref={frame} className="absolute inset-0 overflow-hidden">
@@ -253,7 +261,9 @@ export function Courtyard({ lifted, covered, idle, away, onBuild }: {
           data-tutorial="altar"
           disabled={!dispatch.canFire}
           aria-label={
-            !dispatch.hasGeneration
+            crew.allAsleep
+              ? 'Channel the lightning. Every cat is asleep, so wake one first'
+              : !dispatch.hasGeneration
               ? 'Channel the lightning. Needs a power source first'
               : dispatch.canFire
                 ? 'Channel the lightning'

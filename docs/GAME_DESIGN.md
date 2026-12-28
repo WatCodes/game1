@@ -71,6 +71,9 @@ Each **power source** is a buyable generator.
 - **Total power/s:**
   `Σ over sources ( owned × baseOutput × sourceMilestoneMult × sourceResearchMult ) × globalMult`
 
+**The crew:** each line's cat tires while you play and stops until woken; managers, won
+from the Catapult, keep lines running. See `docs/CREW.md`.
+
 ### 3.2 Research (`engine/research.ts`, content in `content/research.ts`)
 
 - **RP generation:** `researchRate = baseRate × (1 + rpBoosts) + kpRpBonus`. Base is small so

@@ -1,4 +1,4 @@
-import type { AdOfferKind, DeskState, GameState, Id, Num, ReserveState, TradeRecord } from '../engine/types';
+import type { AdOfferKind, CrewState, DeskState, GameState, Id, Num, ReserveState, TradeRecord } from '../engine/types';
 import { CONFIG } from '../content/config';
 import { SAVE_VERSION, createInitialState, defaultDesk } from '../engine/state';
 import { reapplyPurchasedEffects } from '../engine/research';
@@ -11,6 +11,8 @@ import { buildMegaproject } from '../content/megaprojects';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { GIFT_BY_ID } from '../content/pantheon';
 import { HAT_IDS } from '../content/wardrobe';
+import { CREW, MANAGER_BY_ID } from '../content/crew';
+import { defaultCrew } from '../engine/crew';
 import { QUESTS } from '../content/quests';
 import { storageKeys, storageRead, storageReadFailed, storageRemove, storageWrite } from '../platform/storage';
 
@@ -62,6 +64,8 @@ export interface SaveData {
   pantheon?: Record<Id, number>;
   patron?: { ads: number; day: string; today: number };
   quests?: Id[];
+  // docs/CREW.md. Optional like `ads`. Energy is not saved: cats load rested.
+  crew?: Omit<CrewState, 'energy' | 'nap'>;
   achievements: Id[];
   lastSaved: number;
   // The counts and `hat` arrived after v10 shipped. Optional, so no version bump.
@@ -111,6 +115,32 @@ function hydratePantheon(raw: unknown): Record<Id, number> {
     if (g && typeof lvl === 'number' && Number.isFinite(lvl) && lvl > 0) out[id] = Math.min(g.maxLevel, Math.floor(lvl));
   }
   return out;
+}
+
+/** Anything malformed falls back field by field; a manager can hold one post. */
+function hydrateCrew(raw: unknown): CrewState {
+  const c = defaultCrew();
+  if (!isRecord(raw)) return c;
+  const count = (v: unknown, fallback: number): number => Math.max(0, Math.floor(finiteOr(v, fallback)));
+  if (isRecord(raw.roster)) {
+    for (const [id, level] of Object.entries(raw.roster)) {
+      const n = Math.min(CREW.MAX_LEVEL, count(level, 0));
+      if (Object.hasOwn(MANAGER_BY_ID, id) && n >= 1) c.roster[id] = n;
+    }
+  }
+  if (isRecord(raw.posts)) {
+    for (const [slot, id] of Object.entries(raw.posts)) {
+      const free = typeof id === 'string' && !!c.roster[id] && !Object.values(c.posts).includes(id);
+      if (free && /^[0-3]$/.test(slot)) c.posts[Number(slot)] = id;
+    }
+  }
+  c.launches = count(raw.launches, c.launches);
+  c.launched = count(raw.launched, 0);
+  c.pity = count(raw.pity, 0);
+  c.wakes = count(raw.wakes, 0);
+  c.refill = Math.max(0, Math.min(CREW.LAUNCH_REFILL_SECONDS, finiteOr(raw.refill, 0)));
+  c.surgeIn = Math.max(0, Math.min(CREW.SURGE_EVERY_SECONDS, finiteOr(raw.surgeIn, CREW.SURGE_EVERY_SECONDS)));
+  return c;
 }
 
 function hydrateDesk(raw: unknown): DeskState {
@@ -190,6 +220,16 @@ export function serialize(s: GameState): SaveData {
     pantheon: { ...s.pantheon },
     patron: { ...s.patron },
     quests: [...s.quests],
+    crew: {
+      posts: { ...s.crew.posts },
+      roster: { ...s.crew.roster },
+      launches: s.crew.launches,
+      refill: s.crew.refill,
+      launched: s.crew.launched,
+      pity: s.crew.pity,
+      wakes: s.crew.wakes,
+      surgeIn: s.crew.surgeIn,
+    },
     achievements: [...s.achievements],
     lastSaved: s.lastSaved,
     stats: { ...s.stats },
@@ -327,6 +367,7 @@ export function hydrate(save: SaveData): GameState {
     day: typeof save.patron?.day === 'string' ? save.patron.day : '',
     today: Math.max(0, Math.floor(finiteOr(save.patron?.today, 0))),
   };
+  s.crew = hydrateCrew(save.crew);
   const knownQuests = new Set(QUESTS.map((q) => q.id));
   s.quests = Array.isArray(save.quests) ? save.quests.filter((id) => knownQuests.has(id)) : [];
   const knownAchievements = new Set(ACHIEVEMENTS.map((a) => a.id));

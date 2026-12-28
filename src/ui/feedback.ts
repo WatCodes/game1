@@ -139,6 +139,18 @@ export const fx = {
     play('boop');
     impact('soft');
   },
+  /** A sleeping cat, woken: back to work. */
+  wake(at?: At, text = 'Awake!') {
+    play('caught');
+    impact('medium');
+    if (at) burst(at.x, at.y, '#ffce2e', 14);
+    float(text, at, 'ok');
+  },
+  /** The urn hitting the ground. */
+  thud() {
+    play('release');
+    impact('rigid');
+  },
   /** Something small and electric just ran in. */
   squeak() {
     play('squeak');

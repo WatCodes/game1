@@ -5,6 +5,7 @@ import { dispatchGeneration, powerPerSec } from './economy';
 import { applyStageDecommission } from './megaproject';
 import { tickMarket } from './market';
 import { researchModifiers, researchRate } from './research';
+import { refillLaunches, restCrew } from './crew';
 import { tickBoosts } from './shop';
 
 export interface OfflineSummary {
@@ -36,6 +37,8 @@ export function creditOffline(s: GameState, nowMs: number): OfflineSummary | nul
   const elapsed = offlineSeconds(nowMs - s.lastSaved, offlineCap(s));
   s.lastSaved = nowMs;
   if (elapsed < CONFIG.OFFLINE_MIN_SECONDS) return null;
+  restCrew(s); // cats never sleep through away time — docs/CREW.md
+  refillLaunches(s, elapsed);
   const creditsBefore = s.credits;
   let gain = 0;
   let routed = 0;

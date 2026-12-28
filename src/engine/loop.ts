@@ -4,6 +4,7 @@ import { applyStageDecommission } from './megaproject';
 import { tickMarket, tickMarketIndex } from './market';
 import { settleOvercapacity, tickOrders } from './arbitrage';
 import { researchModifiers, researchRate } from './research';
+import { tickCrew } from './crew';
 import { tickBoosts } from './shop';
 import { tickAdOffers } from './adOffers';
 import { checkAchievements } from './achievements';
@@ -35,6 +36,7 @@ export function tick(s: GameState, dt: number, rand: () => number = Math.random)
   s.rp += researchRate(s) * dt;
   runAutomation(s, mods);
   tickDispatch(s, dt, rand);
+  tickCrew(s, dt);
   tickBoosts(s, dt);
   tickAdOffers(s, dt, rand);
   checkAchievements(s);

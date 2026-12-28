@@ -39,7 +39,7 @@ const hill = (ctx: C2D, w: number, hz: number, color: string, height: number, se
   ctx.fill();
 };
 
-const cloud = (ctx: C2D, x: number, y: number, s: number, color: string) => {
+export const cloud = (ctx: C2D, x: number, y: number, s: number, color: string) => {
   ctx.fillStyle = color;
   ctx.beginPath();
   for (const [dx, dy, r] of [[-24, 0, 11], [-9, -7, 15], [10, -5, 13], [25, 1, 9]]) {
@@ -75,7 +75,7 @@ const starsLive = (ctx: C2D, w: number, hz: number, t: number, n: number, color 
   ctx.globalAlpha = 1;
 };
 
-const sun = (ctx: C2D, x: number, y: number, r: number, core: string, ray: string, t: number) => {
+export const sun = (ctx: C2D, x: number, y: number, r: number, core: string, ray: string, t: number) => {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(t * 0.06);
@@ -92,7 +92,7 @@ const sun = (ctx: C2D, x: number, y: number, r: number, core: string, ray: strin
   ctx.fill();
 };
 
-const sail = (ctx: C2D, x: number, y: number, s: number, t: number) => {
+export const sail = (ctx: C2D, x: number, y: number, s: number, t: number) => {
   ctx.save();
   ctx.translate(x, y + Math.sin(t * 1.6 + x * 0.05) * 1.2);
   ctx.rotate(Math.sin(t * 1.2 + x) * 0.04);
@@ -109,7 +109,7 @@ const sail = (ctx: C2D, x: number, y: number, s: number, t: number) => {
   ctx.restore();
 };
 
-const cypress = (ctx: C2D, x: number, y: number, h: number, color: string) => {
+export const cypress = (ctx: C2D, x: number, y: number, h: number, color: string) => {
   ctx.beginPath();
   ctx.moveTo(x, y - h);
   ctx.quadraticCurveTo(x + h * 0.24, y - h * 0.25, x, y);
@@ -118,7 +118,7 @@ const cypress = (ctx: C2D, x: number, y: number, h: number, color: string) => {
   ctx.fill();
 };
 
-const olive = (ctx: C2D, x: number, y: number, s: number, leaf: string, lit: string) => {
+export const olive = (ctx: C2D, x: number, y: number, s: number, leaf: string, lit: string) => {
   ctx.fillStyle = '#7a4a34';
   rr(ctx, x - 2 * s, y - 14 * s, 4 * s, 15 * s, 2);
   ctx.fill();

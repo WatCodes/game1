@@ -335,6 +335,25 @@ input[type='range']::-moz-range-thumb { width: 23px; height: 23px; background: v
   mask-image: radial-gradient(circle, #000 18%, transparent 66%);
 }
 
+/* ---------- the Catapult (docs/CREW.md) ---------- */
+
+.shout {
+  -webkit-text-stroke: 10px var(--ink);
+  paint-order: stroke fill;
+  animation: shout 1.15s ease-out both;
+}
+@keyframes shout {
+  0% { opacity: 0; transform: scale(0.3) rotate(-7deg); }
+  16% { opacity: 1; transform: scale(1.18) rotate(-3deg); }
+  28% { transform: scale(1) rotate(-3deg); }
+  76% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.06) rotate(-3deg); }
+}
+.cine-rays.rays-light { background: repeating-conic-gradient(rgba(255, 255, 255, 0.42) 0 9deg, transparent 9deg 24deg); }
+@media (prefers-reduced-motion: reduce) {
+  .shout { animation: fx-fade 1.15s ease-out both !important; animation-duration: 1.15s !important; }
+}
+
 /* ---------- action feedback (src/ui/feedback.ts, src/ui/fxlayer.ts) ---------- */
 
 .fx-layer {

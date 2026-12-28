@@ -1,4 +1,5 @@
 import { CONFIG } from '../content/config';
+import { CREW } from '../content/crew';
 import type { GameState, Num } from './types';
 import { canAfford, crateSize } from './formulas';
 import { fullSaleRate } from './economy';
@@ -42,6 +43,7 @@ export function claimDaily(s: GameState, nowMs: number, mult = 1): Num {
   s.daily.lastClaimDay = dayKey(nowMs);
   const reward = dailyPayout(s, s.daily.streak) * mult;
   s.credits += reward;
+  s.crew.launches += CREW.DAILY_LAUNCHES;
   return reward;
 }
 

@@ -4,6 +4,7 @@ import { kpGain, prestigeMult, sourceCost } from './formulas';
 import { isMegaprojectComplete } from './megaproject';
 import { reapplyPurchasedEffects } from './research';
 import { applyAscendGifts } from './pantheon';
+import { restCrew } from './crew';
 import { defaultTierTwistState } from './tierTwists';
 import { getTier } from '../content/tiers';
 import { buildSources } from '../content/sources';
@@ -61,6 +62,7 @@ export function ascend(s: GameState): number {
   s.megaproject = buildMegaproject(s.tier, prestigeMult(s.kp));
   s.grid = { vLevel: 0, aLevel: 0, rLevel: 0 }; // infrastructure is rebuilt each era
   Object.assign(s, defaultTierTwistState()); // tier twists are era-scoped too
+  restCrew(s); // a new era starts rested; managers keep their posts
   s.stats.ascensions += 1;
   applyAscendGifts(s); // Hermes' free generators, Atlas' kept grid
   reapplyPurchasedEffects(s); // restore managers for any automation research

@@ -50,11 +50,12 @@ function ToastCard({ toast }: { toast: Toast }) {
  */
 export function Toasts({ hold, high }: { hold: boolean; high: boolean }) {
   const toasts = useGame((s) => s.toasts);
+  const beside = useGame((s) => s.display.unlocks.crew) && !high; // leave the Managers button showing
   if (hold) return null;
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[45] mx-auto flex w-full max-w-sm flex-col items-center gap-1.5 px-4"
-      style={{ top: high ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'calc(var(--hud, 206px) + 8px)' }}
+      style={{ paddingLeft: beside ? 88 : undefined, top: high ? 'calc(env(safe-area-inset-top, 0px) + 8px)' : 'calc(var(--hud, 206px) + 8px)' }}
       role="status"
       aria-live="polite"
     >

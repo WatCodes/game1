@@ -3,12 +3,15 @@ import { ell, ink, INK, poly, rr, TAU, type C2D } from './ink';
 /**
  * Things a cat can wear. Drawn in head space: origin at the middle of the
  * skull, which is about 48 wide, with its crown at y = -17 and ear tips at -30.
- * Walter earns these from Records; the gods of the Pantheon were born in theirs.
+ * Walter earns these from Records; the gods of the Pantheon were born in theirs,
+ * and the managers turned up already dressed.
  */
 export type HatId =
   | 'laurel' | 'helmet' | 'mortar' | 'crown' | 'shades' | 'wizard' | 'topper' | 'nightcap' | 'hardhat'
   | 'bubble' | 'bow' | 'halo' | 'flower' | 'winged' | 'coins' | 'globe' | 'goggles' | 'thunder' | 'wheat'
-  | 'smith' | 'hourglass';
+  | 'smith' | 'hourglass'
+  // The managers' own (heroes.ts).
+  | 'plume' | 'straw' | 'quill' | 'sage' | 'lion' | 'mirror' | 'wings' | 'snakes' | 'sailor' | 'trident' | 'flame';
 
 const GOLD = '#ffce2e';
 
@@ -285,6 +288,219 @@ const HATS: Record<HatId, (ctx: C2D, t: number) => void> = {
       ink(ctx, '#c98a3c', 2.4);
     }
     ctx.restore();
+  },
+  plume: (ctx) => {
+    ctx.beginPath(); // a crest twice the size it needs to be
+    ctx.moveTo(-5, -26);
+    ctx.bezierCurveTo(-20, -58, 26, -62, 33, -24);
+    ctx.bezierCurveTo(24, -38, 10, -36, 5, -26);
+    ctx.closePath();
+    ink(ctx, '#38b6ee', 3);
+    ctx.beginPath();
+    ctx.moveTo(-20, -9);
+    ctx.bezierCurveTo(-20, -34, 20, -34, 20, -9);
+    ctx.quadraticCurveTo(0, -18, -20, -9);
+    ink(ctx, '#c98a4c', 3);
+  },
+  straw: (ctx) => {
+    ell(ctx, 0, -16, 32, 7);
+    ink(ctx, '#e2b659', 3);
+    ctx.beginPath();
+    ctx.moveTo(-15, -17);
+    ctx.bezierCurveTo(-14, -37, 14, -37, 15, -17);
+    ctx.quadraticCurveTo(0, -12, -15, -17);
+    ink(ctx, '#f3cf7c', 3);
+    ctx.beginPath();
+    ctx.moveTo(-15, -20);
+    ctx.quadraticCurveTo(0, -15, 15, -20);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#5fd68c';
+    ctx.stroke();
+  },
+  quill: (ctx, t) => {
+    ctx.save(); // tucked behind one ear
+    ctx.translate(17, -12);
+    ctx.rotate(0.5 + Math.sin(t * 2.2) * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-11, -8, -7, -30, 5, -38);
+    ctx.bezierCurveTo(12, -24, 10, -6, 0, 8);
+    ink(ctx, '#fff6e2', 2.6);
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.quadraticCurveTo(-1, -14, 4, -30);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.restore();
+    rr(ctx, -19, -17, 34, 5, 2.5);
+    ink(ctx, '#38b6ee', 2.2);
+  },
+  sage: (ctx, t) => {
+    ctx.beginPath(); // the beard, and the eyebrows to go with it
+    ctx.moveTo(-15, 9);
+    ctx.bezierCurveTo(-18, 24, -6, 34 + Math.sin(t * 1.7), 1, 37);
+    ctx.bezierCurveTo(8, 33, 18, 24, 15, 9);
+    ctx.quadraticCurveTo(0, 17, -15, 9);
+    ink(ctx, '#f3f0ff', 2.8);
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * 11, -9.5);
+      ctx.rotate(s * -0.22);
+      rr(ctx, -6.5, -2.6, 13, 5, 2.5);
+      ink(ctx, '#f3f0ff', 2);
+      ctx.restore();
+    }
+  },
+  lion: (ctx) => {
+    ctx.beginPath(); // the pelt, jaw on the forehead
+    ctx.moveTo(-26, 12);
+    ctx.bezierCurveTo(-37, -14, -26, -42, 0, -42);
+    ctx.bezierCurveTo(26, -42, 37, -14, 26, 12);
+    ctx.bezierCurveTo(23, -8, 14, -14, 0, -14);
+    ctx.bezierCurveTo(-14, -14, -23, -8, -26, 12);
+    ink(ctx, '#c9742a', 3);
+    for (const s of [-1, 1]) {
+      ell(ctx, s * 18, -38, 6.5);
+      ink(ctx, '#f0b14a', 2.6);
+    }
+    ell(ctx, 0, -28, 17, 12.5);
+    ink(ctx, '#f0b14a', 2.6);
+    ctx.fillStyle = INK;
+    for (const s of [-1, 1]) {
+      ell(ctx, s * 7, -31, 2);
+      ctx.fill();
+    }
+    poly(ctx, [-3.6, -27, 3.6, -27, 0, -23]);
+    ctx.fill();
+    for (const s of [-1, 1]) {
+      poly(ctx, [s * 11, -18, s * 5, -17, s * 8, -9]);
+      ink(ctx, '#ffffff', 1.8);
+    }
+  },
+  mirror: (ctx, t) => {
+    rr(ctx, -20, -18, 40, 6, 3);
+    ink(ctx, '#8a4a2c', 2.4);
+    ell(ctx, 0, -26, 14.5);
+    ink(ctx, '#9fb0cc', 3);
+    ell(ctx, 0, -26, 9.5);
+    ink(ctx, '#e8f4ff', 2);
+    const g = Math.sin(t * 1.4) * 3; // a glint, going round
+    ctx.beginPath();
+    ctx.moveTo(-5 + g, -23);
+    ctx.lineTo(2 + g, -31);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+  },
+  wings: (ctx, t) => {
+    const f = Math.sin(t * 7) * 0.22;
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * 19, -14);
+      ctx.scale(s, 1);
+      ctx.rotate(-0.55 + f);
+      for (const [len, a, c] of [[34, 0.5, '#e6ddc8'], [38, 0.16, '#f4ecd8'], [34, -0.2, '#fffaf0']] as const) {
+        ctx.save();
+        ctx.rotate(a);
+        ell(ctx, len / 2, 0, len / 2, 6);
+        ink(ctx, c, 2.4);
+        ctx.restore();
+      }
+      ell(ctx, 0, 0, 5); // the wax
+      ink(ctx, GOLD, 2.2);
+      ctx.restore();
+    }
+  },
+  snakes: (ctx, t) => {
+    [-24, -14, -4, 6, 16, 25].forEach((x, i) => {
+      const a = (x / 25) * 0.95;
+      const w = Math.sin(t * 2.6 + i * 1.3) * 5;
+      const len = 23 + (i % 2) * 7;
+      const x0 = x * 0.72;
+      const y0 = -13 + Math.abs(x) * 0.12;
+      const x1 = x0 + Math.sin(a) * len + w;
+      const y1 = y0 - Math.cos(a) * len;
+      for (const [lw, c] of [[10.5, INK], [5.6, i % 2 ? '#5fd68c' : '#2f9e61']] as const) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(x0 + Math.sin(a) * len * 0.5 - w * 1.6, (y0 + y1) / 2, x1, y1);
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = c;
+        ctx.stroke();
+      }
+      ell(ctx, x1, y1, 5.2, 4.4);
+      ink(ctx, i % 2 ? '#5fd68c' : '#2f9e61', 2.2);
+      ctx.fillStyle = INK;
+      for (const s of [-1, 1]) {
+        ell(ctx, x1 + s * 1.9, y1 - 1, 1);
+        ctx.fill();
+      }
+    });
+  },
+  sailor: (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(-18, -14);
+    ctx.bezierCurveTo(-15, -46, 9, -48, 22, -40);
+    ctx.bezierCurveTo(16, -34, 18, -24, 18, -14);
+    ctx.closePath();
+    ink(ctx, '#e2503c', 3);
+    rr(ctx, -21, -19, 42, 8, 4);
+    ink(ctx, '#fff6e2', 2.6);
+    ctx.beginPath(); // ten years of trouble, one scar
+    ctx.moveTo(15, -8);
+    ctx.lineTo(19, 9);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffb3a0';
+    ctx.stroke();
+  },
+  trident: (ctx, t) => {
+    poly(ctx, [-17, -14, -23, -31, -12, -24, 0, -42, 12, -24, 23, -31, 17, -14]);
+    ink(ctx, GOLD, 3);
+    ell(ctx, 0, -22, 4);
+    ink(ctx, '#38b6ee', 2);
+    ctx.save();
+    ctx.translate(31, 8 + Math.sin(t * 1.8) * 1.2);
+    for (const [lw, c] of [[7.5, INK], [3.4, GOLD]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(0, 38);
+      ctx.lineTo(0, -44);
+      ctx.moveTo(-9, -44);
+      ctx.lineTo(-9, -34);
+      ctx.quadraticCurveTo(-9, -26, 0, -26);
+      ctx.quadraticCurveTo(9, -26, 9, -34);
+      ctx.lineTo(9, -44);
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = c;
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+  flame: (ctx, t) => {
+    const f = Math.sin(t * 9) * 2;
+    const g = Math.sin(t * 13 + 1) * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-17, -13);
+    ctx.bezierCurveTo(-27, -30, -15, -36, -14 + g, -47);
+    ctx.bezierCurveTo(-7, -42, -6, -39, -5, -35);
+    ctx.bezierCurveTo(-3, -47, 3, -52, 5 + f, -63);
+    ctx.bezierCurveTo(15, -50, 13, -43, 14, -37);
+    ctx.quadraticCurveTo(18, -40, 19 - g, -46);
+    ctx.bezierCurveTo(27, -32, 24, -21, 17, -13);
+    ctx.quadraticCurveTo(0, -20, -17, -13);
+    ink(ctx, '#f0703c', 3);
+    ctx.beginPath();
+    ctx.moveTo(-9, -17);
+    ctx.bezierCurveTo(-13, -29, -4, -31, 2 + f * 0.6, -45);
+    ctx.bezierCurveTo(11, -33, 13, -26, 9, -17);
+    ctx.quadraticCurveTo(0, -20, -9, -17);
+    ctx.fillStyle = GOLD;
+    ctx.fill();
   },
 };
 

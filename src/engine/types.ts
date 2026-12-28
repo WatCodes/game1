@@ -124,6 +124,31 @@ export interface KardashevTier {
   kardashevLabel?: string; // "Type I" etc.
 }
 
+/** Tired cats, managers and the Catapult (docs/CREW.md). Survives ascension. */
+export interface CrewState {
+  // Keyed by slot (position in the era's source list), never by source id.
+  energy: Record<number, number>; // 0..1, absent = rested; not saved
+  nap: Record<number, number>; // seconds asleep; not saved
+  posts: Record<number, Id>; // slot → manager id
+  roster: Record<Id, number>; // manager id → level
+  launches: number; // ready to fire
+  refill: number; // seconds toward the next free launch
+  launched: number; // lifetime count
+  pity: number; // launches since the last Epic or better
+  wakes: number; // lifetime count
+  surgeIn: number; // seconds until a posted Legendary lights a surge
+  pending?: PendingLaunch; // an urn in the air
+}
+
+/** A launch that has been paid for and rolled, but hasn't landed (engine/crew.ts). */
+export interface PendingLaunch {
+  roll: number; // 0..1: how far, before luck
+  pick: number; // 0..1: which manager of that rarity
+  floor: number; // lowest rarity it can land on
+  luck: number; // points from skill checks so far
+  checks: number; // how many have been taken
+}
+
 export interface GameState {
   version: number;
   tier: number;
@@ -198,6 +223,7 @@ export interface GameState {
   pantheon: Record<Id, number>; // gift id → level bought
   patron: { ads: number; day: string; today: number }; // finished ads: total, and today's count
   quests: Id[]; // quest ids completed, in order
+  crew: CrewState;
   achievements: Id[]; // earned records — permanent, +bonus each
   lastSaved: number; // epoch ms
   stats: {

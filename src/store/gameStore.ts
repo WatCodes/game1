@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, TradeRecord } from '../engine/types';
+import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, PendingLaunch, TradeRecord } from '../engine/types';
 import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
@@ -18,6 +18,7 @@ import {
   nextCost,
   nextUnitNet,
   powerPerSec,
+  restedPowerPerSec,
   sourceNet,
   sourceUpkeep,
 } from '../engine/economy';
@@ -89,6 +90,21 @@ import {
   stagesCompleted,
 } from '../engine/megaproject';
 import { ascendBonus, grantAscendBonus, ascend, canAscend, projectedKp } from '../engine/ascension';
+import {
+  buyLaunch,
+  crewMult,
+  energyOf,
+  launchPrice,
+  managersOn,
+  postManager,
+  scoreCheck,
+  settleLaunch,
+  startLaunch,
+  wakeCat,
+  type LaunchResult,
+  type WakeResult,
+} from '../engine/crew';
+import { CREW, MANAGER_BY_ID } from '../content/crew';
 import { creditOffline, type OfflineSummary } from '../engine/offline';
 import { tick } from '../engine/loop';
 import {
@@ -176,6 +192,19 @@ export interface StageView extends MegaprojectStage {
   complete: boolean;
 }
 
+/** One generator line as the crew sees it. Slot = position in the source list. */
+export interface CrewSlotView {
+  slot: number;
+  name: string;
+  owned: number;
+  unlocked: boolean;
+  energy: number; // 0..1
+  asleep: boolean;
+  mult: number; // manager multiplier while awake
+  post: Id | null; // the manager stationed here
+  helpers: Id[]; // everyone covering it, neighbouring Epics included
+}
+
 export interface DisplaySnapshot {
   // No `power`: the Watt bank is retired (§3.15). Generation is a rate (`pps`)
   // and money is `credits`.
@@ -209,10 +238,21 @@ export interface DisplaySnapshot {
     decommissionPct: number; // fraction of the fleet the NEXT stage will dismantle
   };
   // Progressive disclosure — which systems the player has met yet.
-  unlocks: { board: boolean; gridDemand: boolean; transmission: boolean };
+  unlocks: { crew: boolean; board: boolean; gridDemand: boolean; transmission: boolean };
   objective: Objective | null; // the single "what now?" line
   /** The quest chain's head — shown in place of `objective` until the chain runs out. */
   quest: { id: Id; text: string; target: QuestTarget; reward: number; skippable: boolean } | null;
+  /** docs/CREW.md */
+  crew: {
+    slots: CrewSlotView[];
+    roster: Record<Id, number>;
+    launches: number;
+    refillIn: number | null; // seconds to the next free launch; null when full
+    launched: number;
+    price: Num; // CR for an extra launch
+    pityIn: number; // Epic or better is guaranteed within this many launches
+    allAsleep: boolean;
+  };
   /** docs/LEGACY.md */
   pantheon: {
     balance: number; // KP available to spend
@@ -392,12 +432,14 @@ function buildDisplay(s: GameState): DisplaySnapshot {
       decommissionPct: done < s.megaproject.stages.length ? decommissionFraction(done, mods.decommissionMult) : 0,
     },
     unlocks: {
+      crew: isUnlocked(s, 'crew'),
       board: isUnlocked(s, 'board'),
       gridDemand: isUnlocked(s, 'gridDemand'),
       transmission: isUnlocked(s, 'transmission'),
     },
     objective: nextObjective(s),
     quest: questView(s),
+    crew: buildCrewView(s, mods),
     pantheon: {
       balance: kpBalance(s),
       gifts: GIFTS.map((g) => {
@@ -474,6 +516,39 @@ function buildDisplay(s: GameState): DisplaySnapshot {
     lifetimePower: s.stats.lifetimePower,
     grid: buildGridView(s, mods),
     tierTwist: buildTierTwistView(s),
+  };
+}
+
+/** CR/s with everyone awake — what launch prices and refunds are quoted in. */
+const restedIncome = (s: GameState, mods = researchModifiers(s)): Num =>
+  creditsPerSec(s, restedPowerPerSec(s, mods), mods.creditMult);
+
+function buildCrewView(s: GameState, mods: ReturnType<typeof researchModifiers>): DisplaySnapshot['crew'] {
+  const slots = Object.values(s.sources).map((src, slot): CrewSlotView => {
+    const energy = energyOf(s, slot);
+    const helpers = managersOn(s, slot);
+    return {
+      slot,
+      name: src.name,
+      owned: src.owned,
+      unlocked: isSourceUnlocked(s, src, mods),
+      energy,
+      asleep: src.owned > 0 && energy <= 0,
+      mult: energy > 0 ? crewMult(s, slot) : 1,
+      post: s.crew.posts[slot] ?? null,
+      helpers,
+    };
+  });
+  const working = slots.filter((x) => x.owned > 0);
+  return {
+    slots,
+    roster: { ...s.crew.roster },
+    launches: s.crew.launches,
+    refillIn: s.crew.launches >= CREW.LAUNCH_REFILL_MAX ? null : CREW.LAUNCH_REFILL_SECONDS - s.crew.refill,
+    launched: s.crew.launched,
+    price: launchPrice(restedIncome(s, mods)),
+    pityIn: Math.max(1, CREW.PITY - s.crew.pity),
+    allAsleep: working.length > 0 && working.every((x) => x.asleep),
   };
 }
 
@@ -636,6 +711,15 @@ interface GameStore {
     /** Units bought (0 when nothing could be bought). */
     buySource: (id: Id, count: number | 'max') => number;
     toggleAutomation: (id: Id) => void;
+    wakeCat: (slot: number) => WakeResult;
+    postManager: (slot: number, id: Id | null) => void;
+    /** One launch, start to finish: pay and roll, score each skill check, collect. */
+    startLaunch: () => PendingLaunch | null;
+    scoreCheck: (grade: number) => void;
+    settleLaunch: () => LaunchResult | null;
+    buyLaunch: () => boolean;
+    /** Preview builds only — see CrewPanel. */
+    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend') => void;
     buyGridLane: (lane: GridLane) => void;
     buyResearchNode: (id: Id) => boolean;
     buyPantheonGift: (id: Id) => boolean;
@@ -769,6 +853,9 @@ function detectTransitions(prev: DisplaySnapshot, next: DisplaySnapshot): void {
   }
   // Progressive disclosure: announce each system as it comes online, so it
   // never just silently appears on screen.
+  if (next.unlocks.crew && !prev.unlocks.crew) {
+    pushToast('milestone', 'Your cats get tired now', 'Tap a sleeping one to wake it, or win a manager');
+  }
   if (next.unlocks.board && !prev.unlocks.board) {
     pushToast('milestone', 'Dispatch Board open', 'Sell your power, or send it to the Wonder');
   }
@@ -822,6 +909,9 @@ export function publishDisplay(): void {
   useGame.setState({ display: next });
 }
 
+/** Preview builds: the next launch rolls the best there is. */
+let previewRig = false;
+
 export const useGame = create<GameStore>((set) => {
   const refresh = publishDisplay;
 
@@ -841,6 +931,56 @@ export const useGame = create<GameStore>((set) => {
         if (!src?.automated) return;
         src.autoPaused = !src.autoPaused;
         saveToStorage(game);
+        refresh();
+      },
+      wakeCat: (slot) => {
+        const r = wakeCat(game, slot);
+        if (r) refresh();
+        return r;
+      },
+      postManager: (slot, id) => {
+        if (!postManager(game, slot, id)) return;
+        saveToStorage(game);
+        refresh();
+        if (id) pushToast('info', `${MANAGER_BY_ID[id].name} is on the job`, `Running the ${Object.values(game.sources)[slot].name}`);
+      },
+      startLaunch: () => {
+        const pending = startLaunch(game, previewRig ? () => 1 : undefined);
+        if (pending) {
+          previewRig = false;
+          saveToStorage(game);
+          refresh();
+        }
+        return pending;
+      },
+      scoreCheck: (grade) => {
+        scoreCheck(game, grade);
+        saveToStorage(game);
+      },
+      settleLaunch: () => {
+        const result = settleLaunch(game, restedIncome(game));
+        if (result) {
+          saveToStorage(game);
+          refresh();
+        }
+        return result;
+      },
+      buyLaunch: () => {
+        const ok = buyLaunch(game, restedIncome(game));
+        if (ok) {
+          saveToStorage(game);
+          refresh();
+        }
+        return ok;
+      },
+      previewTool: (kind) => {
+        if (kind === 'launches') game.crew.launches += 10;
+        if (kind === 'credits') game.credits += Math.max(500, restedIncome(game) * 600);
+        if (kind === 'legend') {
+          previewRig = true;
+          game.crew.launches += 1;
+        }
+        if (kind === 'tired') Object.keys(game.sources).forEach((_, slot) => (game.crew.energy[slot] = 0));
         refresh();
       },
       buyGridLane: (lane) => {
@@ -976,7 +1116,7 @@ export const useGame = create<GameStore>((set) => {
       claimDailyReward: () => {
         const reward = claimDaily(game, Date.now());
         if (reward > 0) {
-          pushToast('info', `Tribute: +${formatShort(reward)} CR`, `${game.daily.streak} day streak`);
+          pushToast('info', `Tribute: +${formatShort(reward)} CR`, `${game.daily.streak} day streak${isUnlocked(game, 'crew') ? ', and a Catapult launch' : ''}`);
           saveToStorage(game);
           refresh();
         }
@@ -1226,3 +1366,13 @@ export const useGame = create<GameStore>((set) => {
     },
   };
 });
+
+// The app was closed with an urn in the air. It came down anyway.
+if (game.crew.pending) {
+  const landed = settleLaunch(game, restedIncome(game));
+  if (landed) {
+    saveToStorage(game);
+    publishDisplay();
+    pushToast('info', `${MANAGER_BY_ID[landed.managerId].name} landed without you`, 'Your last launch finished. Give them a job');
+  }
+}

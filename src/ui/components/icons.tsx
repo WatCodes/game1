@@ -93,3 +93,15 @@ export function MedalIcon({ size = 32, color, ribbon }: { size?: number; color: 
     </svg>
   );
 }
+
+export const CatapultIcon = icon(
+  <>
+    <path d="M8 10.500 17 18" {...S} strokeWidth="6.500" />
+    <path d="M8 10.500 17 18" stroke="#e8b76f" strokeWidth="2.600" strokeLinecap="round" />
+    <path d="M10.500 25 16 14.500h3L24.500 25z" fill="#c98a4c" {...S} />
+    <path d="M3.500 22.500h25v4h-25z" fill="#a8693f" {...S} />
+    <circle cx="7.500" cy="8" r="5" fill="#f0703c" {...S} />
+    <circle cx="8.500" cy="27" r="2.800" fill="#ffce2e" {...S} />
+    <circle cx="23.500" cy="27" r="2.800" fill="#ffce2e" {...S} />
+  </>,
+);

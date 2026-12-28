@@ -15,6 +15,7 @@ import { megaprojectMult, routeIncome } from './megaproject';
 import { boostPowerMult } from './shop';
 import { achievementMult } from './achievements';
 import { deliverPower } from './grid';
+import { crewMult } from './crew';
 import { launchCostMult } from './tierTwists';
 import { altarChargeMult } from './pantheon';
 import { brownoutMult, gridPrice } from './market';
@@ -58,14 +59,16 @@ export function nextUnitNet(src: PowerSource, mods: ResearchModifiers): Num {
 
 /**
  * Gross generation. Multiplier order is fixed (ARCHITECTURE §7): per-source
- * (milestones × research − upkeep) → global milestone → era → prestige →
+ * (milestones × research − upkeep, × crew: 0 asleep, more with a manager) → global milestone → era → prestige →
  * research global → megaproject → surge/shop boosts → records → brownout.
  * The brownout factor (last) throttles output when the Grid rail is starved
  * below the demand floor — it self-limits, since lower output lowers demand.
  */
 export function generationPerSec(s: GameState, mods: ResearchModifiers = researchModifiers(s)): Num {
   let sum = 0;
-  for (const src of Object.values(s.sources)) sum += sourceNet(src, mods);
+  Object.values(s.sources).forEach((src, slot) => {
+    sum += sourceNet(src, mods) * crewMult(s, slot);
+  });
   return (
     sum *
     globalMilestoneMult(s.runPower) *
@@ -87,6 +90,20 @@ export function powerPerSec(s: GameState, mods: ResearchModifiers = researchModi
   return deliverPower(s, generationPerSec(s, mods));
 }
 
+/**
+ * Delivered W/s with every cat awake. Anything that *prices* or *sizes* itself
+ * from output must read this, not `powerPerSec`: a nap would otherwise shrink
+ * the Market battery mid-hold, and make an altar refill nearly free to buy
+ * asleep and fire awake.
+ */
+export function restedPowerPerSec(s: GameState, mods: ResearchModifiers = researchModifiers(s)): Num {
+  const { energy } = s.crew;
+  s.crew.energy = {};
+  const pps = powerPerSec(s, mods);
+  s.crew.energy = energy;
+  return pps;
+}
+
 /** `costMult` carries the T3 launch-window surcharge (1 everywhere else). */
 export function nextCost(src: PowerSource, count = 1, costMult = 1): Num {
   return sourceCost(src.baseCost * costMult, src.costGrowth, src.owned, count);
@@ -96,7 +113,8 @@ export function nextCost(src: PowerSource, count = 1, costMult = 1): Num {
  * Delivered W/s the grid would gain from buying `count` more of a source —
  * the honest headline delta (includes milestone ×2 crossings, all global
  * multipliers, and the transmission cap/losses). Temporarily bumps owned and
- * restores it; safe because buildDisplay is synchronous.
+ * restores it; safe because buildDisplay is synchronous. Quoted with every cat
+ * awake: a nap is temporary, and "+0" on a sleeping line would say don't buy.
  */
 export function deliveredGain(
   s: GameState,
@@ -105,11 +123,14 @@ export function deliveredGain(
   mods: ResearchModifiers = researchModifiers(s),
 ): Num {
   if (count <= 0) return 0;
+  const { energy } = s.crew;
+  s.crew.energy = {};
   const before = powerPerSec(s, mods);
   const saved = src.owned;
   src.owned += count;
   const after = powerPerSec(s, mods);
   src.owned = saved;
+  s.crew.energy = energy;
   return Math.max(0, after - before);
 }
 
@@ -219,7 +240,7 @@ export function fireDispatch(s: GameState, rand: () => number = Math.random): Di
  * for the same reason the altar refuses — a burst of zero.
  */
 export function catchSpark(s: GameState, gold: boolean): { gained: Num; creditsGained: Num } | null {
-  const gained = powerPerSec(s) * CONFIG.SPARK_SECONDS * (gold ? CONFIG.SPARK_GOLD_MULT : 1);
+  const gained = restedPowerPerSec(s) * CONFIG.SPARK_SECONDS * (gold ? CONFIG.SPARK_GOLD_MULT : 1);
   if (gained <= 0) return null;
   const creditsGained = gained * gridPrice(s);
   s.credits += creditsGained;
@@ -231,7 +252,7 @@ export function catchSpark(s: GameState, gold: boolean): { gained: Num; creditsG
 
 /** CR/s if every Watt were sold at today's price: the yardstick for lump rewards. */
 export function fullSaleRate(s: GameState, mods: ResearchModifiers = researchModifiers(s)): Num {
-  return powerPerSec(s, mods) * gridPrice(s) * mods.creditMult;
+  return restedPowerPerSec(s, mods) * gridPrice(s) * mods.creditMult;
 }
 
 /**
@@ -247,7 +268,7 @@ export function fullSaleRate(s: GameState, mods: ResearchModifiers = researchMod
  * price stays as the floor for a new city.
  */
 export function dispatchRechargeCost(s: GameState): Num {
-  const bestBurst = powerPerSec(s) * CONFIG.DISPATCH_SECONDS * CONFIG.DISPATCH_DEMAND_MAX * gridPrice(s);
+  const bestBurst = restedPowerPerSec(s) * CONFIG.DISPATCH_SECONDS * CONFIG.DISPATCH_DEMAND_MAX * gridPrice(s);
   return Math.max(CONFIG.DISPATCH_RECHARGE_COST, Math.ceil(bestBurst * CONFIG.DISPATCH_RECHARGE_PRICE_MULT));
 }
 

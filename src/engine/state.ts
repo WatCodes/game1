@@ -3,6 +3,7 @@ import { CONFIG } from '../content/config';
 import { buildSources } from '../content/sources';
 import { buildMegaproject } from '../content/megaprojects';
 import { buildResearch } from '../content/research';
+import { defaultCrew } from './crew';
 import { defaultTierTwistState } from './tierTwists';
 
 export const SAVE_VERSION = 10;
@@ -64,6 +65,7 @@ export function createInitialState(now: number = Date.now()): GameState {
     pantheon: {},
     patron: { ads: 0, day: '', today: 0 },
     quests: [],
+    crew: defaultCrew(),
     achievements: [],
     lastSaved: now,
     stats: { lifetimePower: 0, ascensions: 0, startedAt: now, strikes: 0, sparks: 0, boops: 0, meals: 0, adKp: 0 },

@@ -39,7 +39,7 @@ export function setMusicAge(tier: number): void {
   musicTier = tier;
 }
 function musicTick(): void {
-  if (!ctx || !bus || !enabled || !musicOn || ctx.state !== 'running') return;
+  if (!ctx || !bus || !enabled || !musicOn || onStage || ctx.state !== 'running') return;
   // Fell behind (backgrounded, or just switched on): pick up from now, don't catch up.
   if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.15;
   while (nextNote < ctx.currentTime + 0.9) {
@@ -54,6 +54,24 @@ export function setAudioEnabled(on: boolean): void {
   if (!on && ctx) void ctx.suspend();
   if (on) prime();
 }
+
+/**
+ * For a full-screen scene that brings its own soundtrack (hype.ts). While one is
+ * up the courtyard's music and hum stand aside. Null when sound is off.
+ */
+export function takeStage(): { ctx: AudioContext; out: AudioNode; music: boolean } | null {
+  prime();
+  if (!ctx || !master || !enabled) return null;
+  onStage = true;
+  bus?.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  humGain?.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+  return { ctx, out: master, music: musicOn };
+}
+export function leaveStage(): void {
+  onStage = false;
+  if (ctx) bus?.gain.setTargetAtTime(musicOn ? MUSIC_LEVEL : 0, ctx.currentTime + 0.4, 0.8);
+}
+let onStage = false;
 
 /** Start (or resume) the audio graph. Safe to call repeatedly. */
 export function prime(): void {
@@ -82,7 +100,7 @@ export function prime(): void {
 
 /** Called as the display updates: hum volume/pitch scale with log output. */
 export function setHum(pps: number): void {
-  if (!ctx || !humGain || !humOsc || !enabled) return;
+  if (!ctx || !humGain || !humOsc || !enabled || onStage) return;
   const level = pps <= 0 ? 0 : Math.min(0.045, 0.006 + Math.log10(1 + pps) * 0.0016);
   humGain.gain.setTargetAtTime(level, ctx.currentTime, 0.6);
   humOsc.frequency.setTargetAtTime(48 + Math.min(30, Math.log10(1 + pps) * 1.2), ctx.currentTime, 0.8);

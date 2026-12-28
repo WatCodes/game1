@@ -1,5 +1,6 @@
 import type { GameState } from './types';
 import { CONFIG } from '../content/config';
+import { CREW } from '../content/crew';
 
 /**
  * Progressive disclosure (GAME_DESIGN §3.16). The game opens as "buy a thing,
@@ -11,12 +12,14 @@ import { CONFIG } from '../content/config';
  * merely invisible: a new player can never be penalised by a mechanic that
  * isn't on screen yet.
  */
-export type Feature = 'board' | 'gridDemand' | 'transmission';
+export type Feature = 'crew' | 'board' | 'gridDemand' | 'transmission';
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 export function unlockThreshold(f: Feature): number {
   switch (f) {
+    case 'crew':
+      return CREW.UNLOCK_POWER;
     case 'board':
       return CONFIG.UNLOCK_BOARD_POWER;
     case 'gridDemand':

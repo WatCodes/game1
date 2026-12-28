@@ -65,8 +65,45 @@ export const TEST_AD_UNITS: readonly string[] = [
  * Ads are rewarded-only, by design — Wyatt's brief: no interstitials, nothing
  * that interrupts. The player always opts in for something concrete.
  */
-export const PRODUCTS = {
-  removeAds: 'electriccats.removeads',
-  creditsSmall: 'electriccats.credits.small',
-  creditsLarge: 'electriccats.credits.large',
-} as const;
+export interface Pack {
+  /** The product id to create in App Store Connect and Play Console, as a consumable. */
+  id: string;
+  name: string;
+  pays: 'credits' | 'research';
+  /** Holds this much of the player's own output, so it is worth the same in every age. */
+  seconds: number;
+  /** Never less than this: units of the age's first generator, or shares of its cheapest study. */
+  floor: number;
+  /** Shown in preview builds only. The real price always comes from the store. */
+  previewPrice: string;
+}
+
+/**
+ * What real money buys (docs/STORE.md). A pack appears only once the store
+ * returns a price for it, so a build that ships before the products exist has no
+ * dead buttons. Kardashev Points and Catapult launches are never sold.
+ */
+export const PACKS: readonly Pack[] = [
+  { id: 'electriccats.credits.small', name: 'Pouch of Credits', pays: 'credits', seconds: 3600, floor: 25, previewPrice: '$0.99' },
+  { id: 'electriccats.credits.medium', name: 'Amphora of Credits', pays: 'credits', seconds: 4 * 3600, floor: 60, previewPrice: '$2.99' },
+  { id: 'electriccats.credits.large', name: 'Chariot of Credits', pays: 'credits', seconds: 10 * 3600, floor: 100, previewPrice: '$4.99' },
+  { id: 'electriccats.research.small', name: 'Stack of Scrolls', pays: 'research', seconds: 3600, floor: 3, previewPrice: '$0.99' },
+  { id: 'electriccats.research.large', name: 'Whole Library', pays: 'research', seconds: 4 * 3600, floor: 10, previewPrice: '$2.99' },
+];
+
+export interface Social {
+  id: string;
+  name: string;
+  /** Null hides the row. Fill in the real account's address to switch it on. */
+  url: string | null;
+}
+
+/**
+ * A one-time gift for opening each account. It is for the visit, and the wording
+ * says so: no platform tells us who followed, and Meta forbids rewarding a like.
+ */
+export const SOCIALS: readonly Social[] = [
+  { id: 'tiktok', name: 'TikTok', url: null },
+  { id: 'instagram', name: 'Instagram', url: null },
+  { id: 'youtube', name: 'YouTube', url: null },
+];

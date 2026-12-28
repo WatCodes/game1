@@ -169,15 +169,20 @@ Spectral 500 italic and JetBrains Mono 700.
 > log), so they're inert weight in `dist/` and deliberately excluded from precache.
 > Not worth hand-rolling `@font-face` rules to strip ~200 KB from the IPA.
 
-### ⛔ Never sell Credits while the Market (formerly the Arbitrage Desk) exists
+### ⛔ Bought Credits must never reach the Market or the Catapult
 
-`PRODUCTS` reserves `creditsSmall` / `creditsLarge`. Selling Credits for real money
+**Re-examined 2026-12-28**, when wyatt asked to sell currency. Credits can be sold,
+but bought ones are tracked apart (`store.paid`) and refused by the Market's battery
+and by Catapult launches. Keep it that way; see docs/STORE.md. The original reasoning:
+
+Selling Credits for real money
 **and** letting players trade Credits against a randomly-moving market would make
 this a real-money speculation loop — a regulated combination, whatever the desk is
-called. The two features are individually fine and jointly a problem. If Credits
-ever go on sale, the desk has to be re-examined first.
+called. The two features are individually fine and jointly a problem.
 
-### ⛔ Ship v1 with no in-app purchases
+### ⛔ Ship v1 with no in-app purchases (history: true up to 1.0.5)
+
+From the store release on, follow docs/STORE.md instead.
 
 `src/content/monetization.ts` defines three `PRODUCTS` ids. **Nothing in the UI
 references them** (verified), so there are no dead buttons — good. Keep it that way:
@@ -342,6 +347,10 @@ non-personalized decision.
 
   The rating has been updated and the app resubmitted for review.
   ```
+
+  ⚠️ **Don't paste the last paragraph once managers or the store ship.** The Catapult is a
+  randomized reward and the store is in-app purchases, so both denials would be false. Say
+  instead that Credits bought with money can't be used on the Catapult or the Market.
 
   Consider adding a condensed version of the middle paragraph to the **App Review
   notes** permanently, so a future reviewer meets the explanation before forming a

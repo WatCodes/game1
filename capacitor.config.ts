@@ -24,6 +24,11 @@ const config = {
     backgroundColor: '#16244a',
   },
   plugins: {
+    // A purchase is finished by the game after it has paid out and saved
+    // (src/platform/purchases.ts). Left on, one interrupted midway would be lost.
+    NativePurchases: {
+      autoFinishTransactions: false,
+    },
     // Android 15 draws every app edge to edge. This hands the page its safe-area
     // insets, the same env() values iOS gives it.
     SystemBars: {

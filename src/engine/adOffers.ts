@@ -1,11 +1,12 @@
 import { CONFIG } from '../content/config';
-import type { AdOfferKind, BoostKind, GameState, Num } from './types';
+import type { AdOfferKind, AdSlot, BoostKind, GameState, Num } from './types';
 import { boostLengthMult } from './pantheon';
 import { fullSaleRate, powerPerSec } from './economy';
 import { crateSize } from './formulas';
 import { authorizedBoundary, effectiveCost, isMegaprojectComplete } from './megaproject';
 import { researchRate } from './research';
 import { isUnlocked } from './unlocks';
+import { dayKey } from './shop';
 
 /**
  * Pacing and payout for rewarded-ad placements.
@@ -162,6 +163,33 @@ export function hireCrew(s: GameState): boolean {
   return true;
 }
 
+const today = (): string => dayKey(Date.now());
+
+/** Videos left in a slot today. */
+export function adSlotLeft(s: GameState, slot: AdSlot, day: string = today()): number {
+  const { day: usedOn, used } = s.ads.slots[slot];
+  return Math.max(0, CONFIG.AD_SLOTS[slot].limit - (usedOn === day ? used : 0));
+}
+
+export const canUseAdSlot = (s: GameState, slot: AdSlot, day: string = today()): boolean =>
+  s.ads.slots[slot].wait <= 0 && adSlotLeft(s, slot, day) > 0;
+
+/** Take one, or refuse. Midnight resets the count, not the wait. */
+export function spendAdSlot(s: GameState, slot: AdSlot, day: string = today()): boolean {
+  if (!canUseAdSlot(s, slot, day)) return false;
+  const left = adSlotLeft(s, slot, day);
+  const { limit, wait } = CONFIG.AD_SLOTS[slot];
+  s.ads.slots[slot] = { day, used: limit - left + 1, wait };
+  return true;
+}
+
+/** What the currency video is worth now. No run power, like every crate. */
+export function currencyAdAmount(s: GameState, kind: 'credits' | 'research'): Num {
+  if (kind === 'research') return crateSize(researchRate(s), CONFIG.AD_CURRENCY_SECONDS, 0);
+  const floor = (Object.values(s.sources)[0]?.baseCost ?? 0) * CONFIG.AD_CRATE_FLOOR_UNITS;
+  return crateSize(fullSaleRate(s), CONFIG.AD_CURRENCY_SECONDS, floor);
+}
+
 /** What could be offered right now, and would actually be of use. */
 function offerable(s: GameState): AdOfferKind[] {
   const boost = canWatchForBoost(s);
@@ -182,6 +210,7 @@ export function tickAdOffers(s: GameState, dt: number, rand: () => number = Math
   a.boostCooldown = Math.max(0, a.boostCooldown - dt);
   a.stormCooldown = Math.max(0, a.stormCooldown - dt);
   a.crewCooldown = Math.max(0, a.crewCooldown - dt);
+  for (const slot of Object.values(a.slots)) slot.wait = Math.max(0, slot.wait - dt);
 
   if (a.offer) {
     a.offerLeft -= dt;

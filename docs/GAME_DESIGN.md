@@ -383,7 +383,9 @@ random payout, the age-rating answer must change** (see `docs/APP_STORE.md`).
 
 > ⚠️ **Selling Credits as IAP would re-regulate this.** Real-money currency purchase *plus*
 > trading that currency against a moving market is a speculation loop, even though each half is
-> fine alone. `PRODUCTS.creditsSmall/Large` must stay unshipped while this desk exists.
+> fine alone. So bought Credits **can't be traded here** (`earnedCredits` in `engine/store.ts`,
+> tested), and earned ones are always spent first, so they can't be swapped in. If that check
+> ever goes, the Credit packs must go too. See `docs/STORE.md`.
 
 Also guarded: if generation collapses (decommission, brownout, ascension) the battery shrinks,
 and `settleOvercapacity` refunds the spill **at cost** rather than deleting paid-for Watts.

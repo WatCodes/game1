@@ -1,3 +1,4 @@
+import { earnedCredits } from './store';
 import type { GameState, Num, TradeRecord } from './types';
 import { CONFIG } from '../content/config';
 import { canAfford } from './formulas';
@@ -54,7 +55,7 @@ export function reserveRoom(s: GameState): Num {
 export function maxChargeWatts(s: GameState): Num {
   const price = gridPrice(s);
   if (price <= 0) return 0;
-  return Math.min(reserveRoom(s), Math.max(0, s.credits) / price);
+  return Math.min(reserveRoom(s), earnedCredits(s) / price);
 }
 
 function record(s: GameState, entry: TradeRecord): void {
@@ -73,7 +74,8 @@ export function chargeReserve(s: GameState, watts: Num, byOrder = false): boolea
   if (!Number.isFinite(amount) || amount <= 0) return false;
   const price = gridPrice(s);
   const cost = amount * price;
-  if (!canAfford(s.credits, cost)) return false;
+  // Bought Credits can't be traded on a moving price (docs/STORE.md).
+  if (!canAfford(earnedCredits(s), cost)) return false;
 
   const prior = s.reserve.stored;
   s.credits -= cost;

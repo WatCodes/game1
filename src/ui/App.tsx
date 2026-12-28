@@ -38,6 +38,7 @@ import { CrewPanel } from './components/CrewPanel';
 import { Catapult, CatapultButton } from './components/Catapult';
 import { hasNews, markNewsSeen, WhatsNew } from './components/WhatsNew';
 import { CatIcon } from './components/icons';
+import { PatronButton } from './components/PatronCard';
 import { AdOfferCard } from './components/AdOfferCard';
 import { TutorialLayer } from './components/TutorialLayer';
 import { StrandedBanner } from './components/StrandedBanner';
@@ -142,6 +143,7 @@ export default function App() {
           onBuild={() => setPanel('sources')}
         />
         <CatapultButton onOpen={() => setPanel('crew')} />
+        <PatronButton onOpen={() => setPanel('agora')} />
 
         <header data-hud className="safe-top absolute inset-x-0 top-0 z-20" style={{ background: 'var(--bg)' }}>
           <PowerMeter

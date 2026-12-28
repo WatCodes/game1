@@ -1,6 +1,7 @@
 import { ADS, TEST_AD_UNITS } from '../content/monetization';
 import { isNative, nativePlugin, platformName } from './native';
 import { storageRead, storageWrite } from './storage';
+import { PREVIEW } from './preview';
 
 export type RewardResult = 'rewarded' | 'dismissed' | 'unavailable';
 
@@ -19,7 +20,7 @@ export function shouldGrantReward(result: RewardResult): boolean {
 
 /** True when a real rewarded ad can plausibly be shown (drives UI wording). */
 export function adsAvailable(): boolean {
-  return isNative();
+  return isNative() || PREVIEW;
 }
 
 /**
@@ -324,6 +325,7 @@ function note(stage: string, detail?: unknown): void {
  * failure path resolves to `unavailable`, which still grants the bonus.
  */
 export async function showRewardedAd(): Promise<RewardResult> {
+  if (PREVIEW && !isNative()) return 'rewarded'; // no video to play, but the rest behaves as if one had
   // "AdMob" is the identifier the native plugin registers itself under, not an
   // npm package name — see nativePlugin().
   const adMob = nativePlugin<AdMobPlugin>('AdMob');

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AdOfferKind, BoostKind, GameState, Id, MegaprojectStage, Num, PendingLaunch, TradeRecord } from '../engine/types';
-import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark } from '../engine/adOffers';
+import { canWatchForBoost, claimOffer, clearOffer, callStorm, canCallStorm, crewWork, grantAdBoost, grantOffer, hireCrew, isBoost, offerAmount, offerSpark, adSlotLeft, currencyAdAmount, spendAdSlot } from '../engine/adOffers';
 import { tutorialSnapshot } from '../engine/tutorial';
 import { CONFIG } from '../content/config';
 import { getTier } from '../content/tiers';
@@ -46,6 +46,9 @@ import {
 } from '../engine/arbitrage';
 import { effectiveRoutePct, effectiveSellPct, isUnlocked, setRail } from '../engine/unlocks';
 import { nextObjective, type Objective } from '../engine/objectives';
+import { buyPack, loadPrices, startPurchases } from '../platform/purchases';
+import { claimSocial, deliverPack, earnedCredits, hasResearchToBuy, packAmount, quotePack, socialAmount } from '../engine/store';
+import { PACKS, SOCIALS } from '../content/monetization';
 import { showRewardedAd, shouldGrantReward, type RewardResult } from '../platform/ads';
 import { buyGift, canBuyGift, giftCost, giftLevel, isGiftUnlocked, kpBalance } from '../engine/pantheon';
 import { patronCapReached, patronCountedToday, patronTier, recordFinishedAd } from '../engine/patron';
@@ -250,6 +253,8 @@ export interface DisplaySnapshot {
     refillIn: number | null; // seconds to the next free launch; null when full
     launched: number;
     price: Num; // CR for an extra launch
+    canBuy: boolean; // enough earned Credits; bought ones don't count (docs/STORE.md)
+    video: { left: number; wait: number }; // launches a video can still pay today
     pityIn: number; // Epic or better is guaranteed within this many launches
     allAsleep: boolean;
   };
@@ -302,6 +307,14 @@ export interface DisplaySnapshot {
   ascend: { can: boolean; projected: number; nextEra: string; nextScale: string };
   dispatch: { charge: number; canFire: boolean; hasGeneration: boolean; peakActive: boolean; peakLeft: number };
   ads: { canWatch: boolean; cooldownLeft: number; offer: AdOfferKind | null; amount: Num; canStorm: boolean; crewWork: Num; crewIn: number };
+  /** docs/STORE.md */
+  store: {
+    packs: Record<Id, Num>; // what each pack pays right now
+    studying: boolean; // research is still worth having
+    video: { left: number; limit: number; wait: number; credits: Num; research: Num };
+    social: Num;
+    visited: Id[];
+  };
   tutorial: ReturnType<typeof tutorialSnapshot>;
   /** Channels fired this session. The altar beat watches it; nothing is saved. */
   dispatchCount: number;
@@ -506,6 +519,19 @@ function buildDisplay(s: GameState): DisplaySnapshot {
       crewWork: crewWork(s),
       crewIn: s.ads.crewCooldown,
     },
+    store: {
+      packs: Object.fromEntries(PACKS.map((p) => [p.id, packAmount(s, p)])),
+      studying: hasResearchToBuy(s),
+      video: {
+        left: adSlotLeft(s, 'currency'),
+        limit: CONFIG.AD_SLOTS.currency.limit,
+        wait: s.ads.slots.currency.wait,
+        credits: currencyAdAmount(s, 'credits'),
+        research: currencyAdAmount(s, 'research'),
+      },
+      social: socialAmount(s),
+      visited: s.socials,
+    },
     credits: s.credits,
     boosts: { ...s.boosts },
     shop: buildShopView(s),
@@ -547,6 +573,8 @@ function buildCrewView(s: GameState, mods: ReturnType<typeof researchModifiers>)
     refillIn: s.crew.launches >= CREW.LAUNCH_REFILL_MAX ? null : CREW.LAUNCH_REFILL_SECONDS - s.crew.refill,
     launched: s.crew.launched,
     price: launchPrice(restedIncome(s, mods)),
+    canBuy: earnedCredits(s) >= launchPrice(restedIncome(s, mods)),
+    video: { left: adSlotLeft(s, 'launch'), wait: s.ads.slots.launch.wait },
     pityIn: Math.max(1, CREW.PITY - s.crew.pity),
     allAsleep: working.length > 0 && working.every((x) => x.asleep),
   };
@@ -703,6 +731,8 @@ export interface Cinematic {
 }
 
 interface GameStore {
+  /** Pack id → the store's price. Empty until loaded, and wherever there is no store. */
+  prices: Record<Id, string>;
   display: DisplaySnapshot;
   toasts: Toast[];
   offline: OfflineSummary | null;
@@ -719,7 +749,7 @@ interface GameStore {
     settleLaunch: () => LaunchResult | null;
     buyLaunch: () => boolean;
     /** Preview builds only — see CrewPanel. */
-    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend') => void;
+    previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend' | 'waits') => void;
     buyGridLane: (lane: GridLane) => void;
     buyResearchNode: (id: Id) => boolean;
     buyPantheonGift: (id: Id) => boolean;
@@ -756,6 +786,13 @@ interface GameStore {
     watchForStorm: () => Promise<boolean>;
     watchForCrew: () => Promise<boolean>;
     watchForAscendBonus: () => Promise<boolean>;
+    watchForCurrency: (kind: 'credits' | 'research') => Promise<boolean>;
+    watchForLaunch: () => Promise<boolean>;
+    /** Ask the store what it sells. Safe to call again; it only fills gaps. */
+    loadStore: () => Promise<void>;
+    /** Resolves true if the pack was paid out. */
+    buyCurrency: (packId: Id) => Promise<boolean>;
+    visitSocial: (id: Id) => void;
     dismissAdOffer: () => void;
     creditAwayTime: () => void;
     reportSaveFailure: () => void;
@@ -779,6 +816,24 @@ let warnedSaveFailure = false;
  * resolves `unavailable`, which grants. Codex audit #21.
  */
 let adInFlight = false;
+let buying = false;
+
+/**
+ * Pay out a store transaction and save. True only once it is safely on disk,
+ * because that is what lets platform/purchases finish it with the store. A save
+ * that fails leaves it unfinished: this session has the goods, and the next
+ * launch, which won't remember, is handed the same transaction again.
+ */
+function deliver(productId: string, transaction: string): boolean {
+  if (!PACKS.some((p) => p.id === productId)) return false; // sold by a newer build
+  const paid = deliverPack(game, productId, transaction);
+  const saved = saveToStorage(game);
+  if (paid) {
+    pushToast('ascend', `+${formatShort(paid.amount)} ${paid.pack.pays === 'research' ? 'RP' : 'CR'}`, `${paid.pack.name}. Thank you!`);
+    publishDisplay();
+  }
+  return saved;
+}
 
 const pushToast = (kind: Toast['kind'], text: string, detail?: string) =>
   useGame.setState((st) => ({ toasts: [...st.toasts.slice(-4), { id: ++toastSeq, kind, text, detail }] }));
@@ -917,6 +972,7 @@ export const useGame = create<GameStore>((set) => {
 
   return {
     display: buildDisplay(game),
+    prices: {},
     toasts: [],
     offline: initialOffline,
     cinematic: null,
@@ -980,6 +1036,7 @@ export const useGame = create<GameStore>((set) => {
           previewRig = true;
           game.crew.launches += 1;
         }
+        if (kind === 'waits') Object.values(game.ads.slots).forEach((slot) => (slot.wait = 0));
         if (kind === 'tired') Object.keys(game.sources).forEach((_, slot) => (game.crew.energy[slot] = 0));
         refresh();
       },
@@ -1264,6 +1321,51 @@ export const useGame = create<GameStore>((set) => {
           set({ cinematic: { ...cinematic, bonusTaken: true } });
           return true;
         }),
+      watchForCurrency: (kind) => {
+        if (adSlotLeft(game, 'currency') <= 0 || game.ads.slots.currency.wait > 0) return Promise.resolve(false);
+        const amount = currencyAdAmount(game, kind); // what the button said
+        return withAd(() => {
+          if (!spendAdSlot(game, 'currency')) return false;
+          grantOffer(game, kind, amount);
+          pushToast('info', `+${formatShort(amount)} ${kind === 'research' ? 'RP' : 'CR'}`, 'Thanks for watching');
+          return true;
+        });
+      },
+      watchForLaunch: () => {
+        if (adSlotLeft(game, 'launch') <= 0 || game.ads.slots.launch.wait > 0) return Promise.resolve(false);
+        return withAd(() => {
+          if (!spendAdSlot(game, 'launch')) return false;
+          game.crew.launches += 1;
+          return true;
+        });
+      },
+      loadStore: async () => {
+        if (Object.keys(useGame.getState().prices).length > 0) return;
+        set({ prices: await loadPrices() });
+      },
+      buyCurrency: async (packId) => {
+        const pack = PACKS.find((p) => p.id === packId);
+        if (!pack || buying) return false;
+        buying = true;
+        try {
+          quotePack(game, pack);
+          saveToStorage(game);
+          const result = await buyPack(packId, deliver);
+          if (result === 'pending') pushToast('info', 'Waiting for approval', 'It arrives here as soon as it goes through');
+          if (result === 'failed') pushToast('error', 'That didn’t go through', 'If you were charged, it will arrive when you reopen the game');
+          return result === 'bought';
+        } finally {
+          buying = false;
+        }
+      },
+      visitSocial: (id) => {
+        const amount = claimSocial(game, id);
+        if (amount <= 0) return;
+        const name = SOCIALS.find((x) => x.id === id)?.name;
+        pushToast('info', `+${formatShort(amount)} CR and a launch`, `Thanks for visiting us on ${name}`);
+        saveToStorage(game);
+        refresh();
+      },
       dismissAdOffer: () => {
         clearOffer(game);
         refresh();
@@ -1376,3 +1478,6 @@ if (game.crew.pending) {
     pushToast('info', `${MANAGER_BY_ID[landed.managerId].name} landed without you`, 'Your last launch finished. Give them a job');
   }
 }
+
+// Anything bought but not yet paid out: approved overnight, or cut off by a crash.
+void startPurchases(deliver);

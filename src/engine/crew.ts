@@ -1,3 +1,4 @@
+import { earnedCredits } from './store';
 import type { CrewState, GameState, Id, Num, PendingLaunch } from './types';
 import { CREW, MANAGERS, MANAGER_BY_ID, BOOSTS, GRADES, LUCK, MAX_LUCK, WINDUPS, type Rarity } from '../content/crew';
 import { isUnlocked } from './unlocks';
@@ -232,7 +233,8 @@ export const launchPrice = (incomePerSec: Num): Num =>
 
 export function buyLaunch(s: GameState, incomePerSec: Num): boolean {
   const cost = launchPrice(incomePerSec);
-  if (!isUnlocked(s, 'crew') || s.credits < cost) return false;
+  // Bought Credits can't pay for a random draw (docs/STORE.md).
+  if (!isUnlocked(s, 'crew') || earnedCredits(s) < cost) return false;
   s.credits -= cost;
   s.crew.launches += 1;
   return true;

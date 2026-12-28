@@ -26,6 +26,10 @@ export function defaultDesk(): DeskState {
   };
 }
 
+export function defaultAdSlots(): GameState['ads']['slots'] {
+  return { currency: { day: '', used: 0, wait: 0 }, launch: { day: '', used: 0, wait: 0 } };
+}
+
 export function createInitialState(now: number = Date.now()): GameState {
   const s: GameState = {
     version: SAVE_VERSION,
@@ -53,6 +57,7 @@ export function createInitialState(now: number = Date.now()): GameState {
       prize: 0,
       stormCooldown: 0,
       crewCooldown: 0,
+      slots: defaultAdSlots(),
     },
     grid: { vLevel: 0, aLevel: 0, rLevel: 0 },
     ...defaultTierTwistState(),
@@ -65,6 +70,8 @@ export function createInitialState(now: number = Date.now()): GameState {
     pantheon: {},
     patron: { ads: 0, day: '', today: 0 },
     quests: [],
+    store: { paid: 0, delivered: [], quotes: {} },
+    socials: [],
     crew: defaultCrew(),
     achievements: [],
     lastSaved: now,

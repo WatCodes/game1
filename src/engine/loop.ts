@@ -7,6 +7,7 @@ import { researchModifiers, researchRate } from './research';
 import { tickCrew } from './crew';
 import { tickBoosts } from './shop';
 import { tickAdOffers } from './adOffers';
+import { settlePaid } from './store';
 import { checkAchievements } from './achievements';
 import { tickAccretion, tickLaunchWindow } from './tierTwists';
 
@@ -39,6 +40,7 @@ export function tick(s: GameState, dt: number, rand: () => number = Math.random)
   tickCrew(s, dt);
   tickBoosts(s, dt);
   tickAdOffers(s, dt, rand);
+  settlePaid(s);
   checkAchievements(s);
   tickLaunchWindow(s, dt, rand);
   tickAccretion(s, dt, pps);

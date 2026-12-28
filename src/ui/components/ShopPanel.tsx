@@ -5,6 +5,7 @@ import { CONFIG } from '../../content/config';
 import { BoltIcon, CoinIcon } from './icons';
 import { AdBoostRow } from './AdBoostRow';
 import { PatronCard } from './PatronCard';
+import { CurrencyVideoCard, PacksCard, SocialsCard } from './StoreCards';
 import { atEvent, fx } from '../feedback';
 import { FURS, type Fur } from '../world/cat';
 import { Keeper } from './Keeper';
@@ -148,8 +149,10 @@ export function ShopPanel() {
 
       {/* Above the paid boosts on purpose: the free option should not be the
           thing you find only after deciding to spend. */}
-      <AdBoostRow />
       <PatronCard />
+      <CurrencyVideoCard />
+      <AdBoostRow />
+      <PacksCard />
       <Item
         icon={
           <Tile tint="var(--ok)" border="var(--ink)" color="var(--ink)">
@@ -191,6 +194,8 @@ export function ShopPanel() {
         activeLabel={dispatch.charge >= 1 ? 'full' : dispatch.peakActive ? 'peak' : undefined}
         onBuy={() => buyShopBoost('dispatch')}
       />
+
+      <SocialsCard />
 
       <div className="mt-1 flex items-center gap-2 font-body text-[12.5px] text-ink-dim">
         <span className="h-1.5 w-1.5 rotate-45" style={{ background: 'var(--amber)' }} />

@@ -35,8 +35,9 @@ The Lab's auto-buy research is separate: it buys generators, managers run them.
   stopped, and a near miss is a real one. Don't stage them.
 - The luck meter shows the real Legendary chance, and the panel the full table. First
   launch is Rare or better; Epic or better within `PITY`. Launches come from time, the
-  daily tribute, a video (three a day) and Credits. None are sold for money; if that changes, App Store rules
-  on loot-box odds apply.
+  daily tribute, a video (three a day) and social gifts. **None are sold, for money or Credits:**
+  paying currency for a random draw is what Apple may call simulated gambling, which this
+  account can't ship. Buying one with Credits was removed in 1.0.6 for that.
 - The launch is spent, rolled and saved on the first tap. Skip counts the checks left
   as Good. Closing the app mid-flight lands the urn on the next start.
 - `ui/world/launchShow.ts` directs, `ui/world/launch.ts` paints, `ui/hype.ts` is the

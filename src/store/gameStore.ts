@@ -93,10 +93,8 @@ import {
 } from '../engine/megaproject';
 import { ascendBonus, grantAscendBonus, ascend, canAscend, projectedKp } from '../engine/ascension';
 import {
-  buyLaunch,
   crewMult,
   energyOf,
-  launchPrice,
   managersOn,
   postManager,
   scoreCheck,
@@ -251,7 +249,6 @@ export interface DisplaySnapshot {
     launches: number;
     refillIn: number | null; // seconds to the next free launch; null when full
     launched: number;
-    price: Num; // CR for an extra launch
     video: { left: number; wait: number }; // launches a video can still pay today
     pityIn: number; // Epic or better is guaranteed within this many launches
     allAsleep: boolean;
@@ -541,7 +538,7 @@ function buildDisplay(s: GameState): DisplaySnapshot {
   };
 }
 
-/** CR/s with everyone awake — what launch prices and refunds are quoted in. */
+/** CR/s with everyone awake — what a maxed manager's refund is quoted in. */
 const restedIncome = (s: GameState, mods = researchModifiers(s)): Num =>
   creditsPerSec(s, restedPowerPerSec(s, mods), mods.creditMult);
 
@@ -568,7 +565,6 @@ function buildCrewView(s: GameState, mods: ReturnType<typeof researchModifiers>)
     launches: s.crew.launches,
     refillIn: s.crew.launches >= CREW.LAUNCH_REFILL_MAX ? null : CREW.LAUNCH_REFILL_SECONDS - s.crew.refill,
     launched: s.crew.launched,
-    price: launchPrice(restedIncome(s, mods)),
     video: { left: adSlotLeft(s, 'launch'), wait: s.ads.slots.launch.wait },
     pityIn: Math.max(1, CREW.PITY - s.crew.pity),
     allAsleep: working.length > 0 && working.every((x) => x.asleep),
@@ -740,7 +736,6 @@ interface GameStore {
     startLaunch: () => PendingLaunch | null;
     scoreCheck: (grade: number) => void;
     settleLaunch: () => LaunchResult | null;
-    buyLaunch: () => boolean;
     /** Preview builds only — see CrewPanel. */
     previewTool: (kind: 'launches' | 'tired' | 'credits' | 'legend' | 'waits') => void;
     buyGridLane: (lane: GridLane) => void;
@@ -990,14 +985,6 @@ export const useGame = create<GameStore>((set) => {
           refresh();
         }
         return result;
-      },
-      buyLaunch: () => {
-        const ok = buyLaunch(game, restedIncome(game));
-        if (ok) {
-          saveToStorage(game);
-          refresh();
-        }
-        return ok;
       },
       previewTool: (kind) => {
         if (kind === 'launches') game.crew.launches += 10;

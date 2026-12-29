@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CREW, MANAGERS, MANAGER_BY_ID, LUCK, RARITIES, type Rarity } from '../../content/crew';
 import type { Id } from '../../engine/types';
-import { formatShort, formatTime } from '../../engine/format';
+import { formatTime } from '../../engine/format';
 import { useGame } from '../../store/gameStore';
 import { atEvent, fx } from '../feedback';
 import { RARITY_COLOR } from '../world/heroes';
@@ -33,8 +33,7 @@ function RarityTag({ r }: { r: Rarity }) {
 
 export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
   const crew = useGame((s) => s.display.crew);
-  const credits = useGame((s) => s.display.credits);
-  const { postManager, buyLaunch, previewTool, watchForLaunch } = useGame((s) => s.actions);
+  const { postManager, previewTool, watchForLaunch } = useGame((s) => s.actions);
   const [picked, setPicked] = useState<Id | null>(null);
   const [showOdds, setShowOdds] = useState(false);
   const ready = crew.launches > 0;
@@ -57,15 +56,6 @@ export function CrewPanel({ onLaunch }: { onLaunch: () => void }) {
         {!ready && crew.video.left > 0 && (
           <button className="btn btn-gold mt-2 w-full pb-2.5 pt-1.5 font-display text-[15px]" disabled={watching || crew.video.wait > 0} onClick={watch}>
             {crew.video.wait > 0 ? `Next video launch in ${formatTime(Math.ceil(crew.video.wait))}` : `${PLAY}${PLAY ? 'Watch for a launch' : 'Take a free launch'} (${crew.video.left} left today)`}
-          </button>
-        )}
-        {!ready && (
-          <button
-            className="btn btn-blue mt-2 w-full pb-2.5 pt-1.5 font-display text-[15px]"
-            disabled={credits < crew.price}
-            onClick={(e) => (buyLaunch() ? fx.upgrade(atEvent(e), '+1 launch') : fx.deny())}
-          >
-            Buy a launch for {formatShort(crew.price)} CR
           </button>
         )}
         <div className="mt-2 flex items-center justify-between gap-2 text-[13px] text-ink-dim">

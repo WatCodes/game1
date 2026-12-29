@@ -41,14 +41,13 @@ export const CREW = {
   LEVEL_STEP: 0.25, // each level past 1 adds this share of the base bonus
   MAX_LEVEL: 5,
   MAX_LEVEL_REFUND_SECONDS: 300, // a duplicate past max pays this much income instead
+  MAX_LEVEL_REFUND_MIN: 200, // …or this, whichever is more
   SURGE_SECONDS: 20, // a posted Legendary lights the Grid Surge for this long…
   SURGE_EVERY_SECONDS: 90, // …this often
   START_LAUNCHES: 1, // so every player gets a first manager
   LAUNCH_REFILL_SECONDS: 600,
   LAUNCH_REFILL_MAX: 3,
   DAILY_LAUNCHES: 1, // on top of the daily tribute's Credits
-  LAUNCH_PRICE_SECONDS: 240, // a bought launch costs this much income…
-  LAUNCH_PRICE_MIN: 200, // …or this, whichever is more
   FIRST_LAUNCH_MIN: 1 as Rarity, // the first launch is never Common
   PITY: 15, // Epic or better at least once in this many launches
   ZONE_LENGTH: 400, // metres

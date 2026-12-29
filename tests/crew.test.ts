@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOOSTS, CREW, GRADES, LUCK, MANAGERS, MAX_LUCK, WINDUPS } from '../src/content/crew';
 import { createInitialState } from '../src/engine/state';
 import { ascend } from '../src/engine/ascension';
-import { boostGrade, buyLaunch, crewMult, dialGrade, isAsleep, landing, launchPrice, managersOn, oddsFor, postManager, scoreCheck, settleLaunch, staminaFor, startLaunch, tickCrew, wakeCat } from '../src/engine/crew';
+import { boostGrade, crewMult, dialGrade, isAsleep, landing, managersOn, oddsFor, postManager, scoreCheck, settleLaunch, staminaFor, startLaunch, tickCrew, wakeCat } from '../src/engine/crew';
 import { deliveredGain, dispatchRechargeCost, powerPerSec, restedPowerPerSec } from '../src/engine/economy';
 import { reserveCapacity } from '../src/engine/arbitrage';
 import { creditOffline } from '../src/engine/offline';
@@ -193,15 +193,6 @@ describe('the Catapult', () => {
     for (let i = 0; i <= CREW.MAX_LEVEL; i++) last = launch(s, 3, 10, () => 0);
     expect(last).toMatchObject({ outcome: 'max', credits: 3000 });
     expect(launch(s, 0, 0)).toBeNull();
-  });
-
-  it('charges for extra launches', () => {
-    const s = city();
-    s.credits = launchPrice(1) - 1;
-    expect(buyLaunch(s, 1)).toBe(false);
-    s.credits += 1;
-    expect(buyLaunch(s, 1)).toBe(true);
-    expect(s.credits).toBe(0);
   });
 
   it('grades taps by how far off they are', () => {

@@ -217,7 +217,7 @@ export function settleLaunch(s: GameState, incomePerSec: Num): LaunchResult | nu
   const had = c.roster[managerId] ?? 0;
   let credits = 0;
   if (had >= CREW.MAX_LEVEL) {
-    credits = Math.max(CREW.LAUNCH_PRICE_MIN, Math.ceil(incomePerSec * CREW.MAX_LEVEL_REFUND_SECONDS));
+    credits = Math.max(CREW.MAX_LEVEL_REFUND_MIN, Math.ceil(incomePerSec * CREW.MAX_LEVEL_REFUND_SECONDS));
     s.credits += credits;
   } else c.roster[managerId] = had + 1;
   return {
@@ -225,15 +225,4 @@ export function settleLaunch(s: GameState, incomePerSec: Num): LaunchResult | nu
     outcome: had === 0 ? 'new' : had >= CREW.MAX_LEVEL ? 'max' : 'level',
     level: c.roster[managerId],
   };
-}
-
-export const launchPrice = (incomePerSec: Num): Num =>
-  Math.max(CREW.LAUNCH_PRICE_MIN, Math.ceil(incomePerSec * CREW.LAUNCH_PRICE_SECONDS));
-
-export function buyLaunch(s: GameState, incomePerSec: Num): boolean {
-  const cost = launchPrice(incomePerSec);
-  if (!isUnlocked(s, 'crew') || s.credits < cost) return false;
-  s.credits -= cost;
-  s.crew.launches += 1;
-  return true;
 }

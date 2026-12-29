@@ -343,7 +343,7 @@ non-personalized decision.
   The rating has been updated and the app resubmitted for review.
   ```
 
-  ⚠️ **Don't paste that last paragraph from 1.0.6 on.** The Catapult is a randomized
+  ⚠️ **Don't paste that last paragraph from 1.0.7 on.** The Catapult is a randomized
   reward, so "no randomized rewards" is no longer true. Answer the age rating questions
   again with it in mind: launches come from time, the daily tribute, videos and
   social gifts, never money or Credits, so nothing is wagered, and the odds are on screen.

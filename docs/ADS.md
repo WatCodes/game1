@@ -1,4 +1,4 @@
-# Daily videos, the Patron button and social gifts (1.0.6)
+# Daily videos, the Patron button and social gifts (1.0.7)
 
 wyatt's request, 2026-12-28. Tuning in `content/config.ts` (`AD_SLOTS` and friends),
 accounts in `content/monetization.ts`, UI in `GiftCards.tsx`, `PatronCard.tsx`, `CrewPanel.tsx`.

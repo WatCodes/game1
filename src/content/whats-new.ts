@@ -3,7 +3,7 @@
  * Bump `id` when there is something worth stopping them for. Four lines at most.
  */
 export const WHATS_NEW = {
-  id: '1.0.6',
+  id: '1.0.7',
   title: 'Launch Day',
   line: 'The cats need managers. The managers arrive by catapult.',
   items: [

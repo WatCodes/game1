@@ -116,7 +116,7 @@ async function shoot(browser: Browser, name: string, scene: Raw): Promise<void> 
   await context.addInitScript((json) => {
     localStorage.setItem('kardashev:v1', json);
     localStorage.setItem('kardashev:ui:intro', 'seen');
-    localStorage.setItem('kardashev:ui:whats-new', '1.0.6');
+    localStorage.setItem('kardashev:ui:whats-new', '1.0.7');
     localStorage.setItem('kardashev:ui:moments', JSON.stringify(['credits', 'altar', 'research', 'kp']));
     localStorage.setItem('kardashev:ui:ad-consent', 'personalized');
     localStorage.setItem('kardashev:ui:gc-sent', '1');

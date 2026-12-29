@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/gameStore';
 import { MOMENT_ORDER, MOMENTS, type MomentId } from '../../content/tutorial';
 import { storageRead, storageWrite } from '../../platform/storage';
+import { isTopmost, tipAnchors } from '../coach';
 
 /**
  * Sequences the tutorial moments and draws them. Design: docs/TUTORIAL.md.
@@ -44,14 +45,13 @@ interface Box {
  * courtyard and the rail, so in playtesting the altar beat fired while the sheet
  * was still open and drew its ring over the sheet, pointing at an altar nobody
  * could see. So the control must be the topmost thing at its own centre; if
- * anything covers it, the beat waits until it is uncovered. The tutorial layer
- * itself is pointer-events: none, so it never counts as covering.
+ * anything covers it, the beat waits until it is uncovered. The tutorial's own
+ * bubble is looked straight through — see `isTopmost`.
  */
-function isVisible(el: Element): boolean {
+function isVisible(el: Element, layer: HTMLElement | null): boolean {
   const r = el.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return false;
-  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return !!top && (top === el || el.contains(top));
+  return isTopmost(el, document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2), layer);
 }
 
 /**
@@ -72,7 +72,7 @@ function useAnchorBox(anchors: string[] | null, frame: React.RefObject<HTMLDivEl
       const host = frame.current?.getBoundingClientRect();
       const el = anchors
         .map((a) => document.querySelector(`[data-tutorial="${a}"]`))
-        .find((e): e is Element => !!e && isVisible(e));
+        .find((e): e is Element => !!e && isVisible(e, frame.current));
       if (!host || !el) {
         setBox(null);
         return;
@@ -106,7 +106,7 @@ function useAnchorBox(anchors: string[] | null, frame: React.RefObject<HTMLDivEl
   return box;
 }
 
-export function TutorialLayer({ blocked }: { blocked: boolean }) {
+export function TutorialLayer({ blocked, sheetOpen }: { blocked: boolean; sheetOpen: boolean }) {
   const tutorial = useGame((s) => s.display.tutorial);
   const dispatchCount = useGame((s) => s.display.dispatchCount);
   const [seen, setSeen] = useState<Set<MomentId>>(readSeen);
@@ -147,9 +147,7 @@ export function TutorialLayer({ blocked }: { blocked: boolean }) {
   }, [tutorial, dispatchCount, blocked, seen, current]);
 
   const moment = current ? MOMENTS[current.id] : null;
-  // The credits beat points at the first source once the sheet is open, and at
-  // the sheet's handle until then.
-  const anchors = !moment || blocked ? null : current?.id === 'credits' ? ['first-source', moment.anchor] : [moment.anchor];
+  const anchors = !current || blocked ? null : tipAnchors(current.id, sheetOpen);
   const box = useAnchorBox(anchors, frame);
 
   return (

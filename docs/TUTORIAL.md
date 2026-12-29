@@ -55,7 +55,12 @@ waits for the action — which is what "forced" was asking for.
   the topmost element at its own centre. Added after playtesting: the altar beat
   fired while the power-sources sheet was open and drew its ring over the sheet,
   pointing at an altar nobody could see. Now anything covering a control — sheet,
-  panel, anything added later — makes its beat wait.
+  panel, anything added later — makes its beat wait. The tutorial's own bubble is
+  the one exception, and is looked straight through.
+- **Never over a Buy button.** While the power-sources sheet is open only the
+  first-purchase beat may show, and it points at the generator. On short phones
+  (iPhone SE) that bubble used to cover the first Buy button and pin itself there.
+  The placement rules are in `src/ui/coach.ts`.
 
 ## Found while playtesting this
 

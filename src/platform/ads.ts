@@ -54,6 +54,24 @@ export interface ConsentInfo {
   privacyOptionsRequirementStatus?: 'NOT_REQUIRED' | 'REQUIRED' | 'UNKNOWN';
 }
 
+/** Google's consent check hasn't answered in this long: use the fallback. */
+export const CONSENT_TIMEOUT_MS = 8_000;
+/** Everything before an ad appears, retries included. */
+export const AD_LOAD_TIMEOUT_MS = 20_000;
+
+/**
+ * Reject if `work` hasn't settled in `ms`. Calls into the SDK can simply never
+ * answer, and one unanswered call used to lock the away summary (both buttons
+ * wait for the ad) and every other ad button until the app was killed.
+ */
+function within<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Ad consent, through Google's User Messaging Platform. Codex audit #03.
  *
@@ -129,7 +147,7 @@ export function gatherAdConsent(askIfNeeded: boolean): Promise<ConsentInfo | nul
   if (!adMob) return Promise.resolve(null);
   const run = async (): Promise<ConsentInfo | null> => {
     try {
-      let info = await adMob.requestConsentInfo({ tagForUnderAgeOfConsent: false });
+      let info = await within(adMob.requestConsentInfo({ tagForUnderAgeOfConsent: false }), CONSENT_TIMEOUT_MS, 'consent check');
       if (askIfNeeded && info.status === 'REQUIRED' && info.isConsentFormAvailable) {
         info = { ...info, ...(await adMob.showConsentForm()) };
       }
@@ -274,14 +292,15 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * the happy path and rescues the case where the player opened the summary
  * before the SDK finished starting.
  */
-async function prepareWithRetry(adMob: AdMobPlugin, opts: unknown): Promise<void> {
+async function prepareWithRetry(adMob: AdMobPlugin, opts: unknown, wanted: () => boolean): Promise<void> {
   let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 3 && wanted(); attempt++) {
     try {
       await adMob.prepareRewardVideoAd(opts);
       return;
     } catch (err) {
       lastError = err;
+      if (!wanted()) break;
       note(`load attempt ${attempt + 1}/3 failed`, err);
       if (attempt < 2) await delay(800 * (attempt + 1));
     }
@@ -341,29 +360,39 @@ export async function showRewardedAd(): Promise<RewardResult> {
     return 'unavailable';
   }
 
-  try {
+  let wanted = true; // false once we've stopped waiting: no more retries
+  /** True when an ad is loaded and may be shown. */
+  const load = async (): Promise<boolean> => {
     // Never request an ad without consent where it's required. Normally already
     // settled from launch; awaited here so a first ad still works if not.
     const info = await (consentPromise ?? gatherAdConsent(false));
+    if (!wanted) return false;
     if (!info?.canRequestAds) {
       note(`no ad: consent ${info ? info.status : 'unknown'}`);
-      return 'unavailable'; // grants anyway — consent is never a paywall
+      return false; // grants anyway — consent is never a paywall
     }
     startSdk(adMob);
     await initPromise;
+    if (!wanted) return false;
     note('initialized');
 
     const adId = platformName() === 'ios' ? ADS.rewardedIos : ADS.rewardedAndroid;
     if (misconfigured(adId)) {
       note('refused: sample unit with testing=false');
-      return 'unavailable'; // fail safe, still rewards
+      return false; // fail safe, still rewards
     }
-    await prepareWithRetry(adMob, {
+    const opts = {
       adId,
       isTesting: TEST_ADS,
       // No advertising identifier, no ATT prompt — see ADS.nonPersonalized.
       npa: ADS.nonPersonalized,
-    });
+    };
+    await prepareWithRetry(adMob, opts, () => wanted);
+    return true;
+  };
+
+  try {
+    if (!(await within(load(), AD_LOAD_TIMEOUT_MS, 'loading'))) return 'unavailable';
     note('loaded, showing');
 
     const result = await presentRewardedAd(adMob);
@@ -372,5 +401,7 @@ export async function showRewardedAd(): Promise<RewardResult> {
   } catch (err) {
     note('FAILED', err);
     return 'unavailable';
+  } finally {
+    wanted = false;
   }
 }

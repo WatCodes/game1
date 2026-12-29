@@ -77,7 +77,7 @@ export interface Social {
  * says so: no platform tells us who followed, and Meta forbids rewarding a like.
  */
 export const SOCIALS: readonly Social[] = [
-  { id: 'tiktok', name: 'TikTok', url: null },
-  { id: 'instagram', name: 'Instagram', url: null },
-  { id: 'youtube', name: 'YouTube', url: null },
+  { id: 'tiktok', name: 'TikTok', url: 'https://www.tiktok.com/@playelectriccats' },
+  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com/playelectriccats' },
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/@playelectriccats' },
 ];

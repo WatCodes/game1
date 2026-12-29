@@ -13,7 +13,7 @@ android {
         applicationId "com.watcodes.electriccats"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 17 // kept level with the iOS build number
+        versionCode 18 // kept level with the iOS build number
         versionName "1.0.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

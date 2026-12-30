@@ -59,25 +59,28 @@ const art = await page.evaluate(`(async () => {
       x.fillText(t, n / 2, y);
     }
   });
+  // Walter mid-zap: bolts on his ear tips, on the game's power yellow.
+  const ZAPPED = { ...C.CALM, shock: 1 };
+  const bolt = (x, px, py, size, rot, line) => {
+    x.save();
+    x.translate(px, py);
+    x.rotate(rot);
+    x.scale(size, size);
+    I.boltPath(x, 1);
+    I.ink(x, '#fff6e6', line);
+    x.restore();
+  };
   const icon = (size) => make(size, (x) => {
     const n = 1024;
     x.scale(size / n, size / n);
-    const g = x.createLinearGradient(0, 0, 0, n);
-    g.addColorStop(0, '#2f7fe0');
-    g.addColorStop(1, '#6fd0f5');
-    x.fillStyle = g;
+    x.fillStyle = '#ffce2e';
     x.fillRect(0, 0, n, n);
-    rays(x, n / 2, 560, 14, 1100, 'rgba(255,255,255,.13)');
-    x.save();
-    x.translate(700, 430);
-    x.rotate(0.12);
-    x.scale(11, 11);
-    I.boltPath(x, 1.1);
-    I.ink(x, '#ffce2e', 2.4);
-    x.restore();
-    x.translate(430, 1130);
-    x.scale(13.2, 13.2);
-    C.catFront(x, C.WALTER_FUR, { t: 1.2, side: -1 });
+    rays(x, n / 2, 560, 14, 1500, '#ffdb62');
+    bolt(x, 165, 165, 6, 0.5, 2.6);
+    bolt(x, 870, 165, 6, 0.1, 2.6);
+    x.translate(512, 1290);
+    x.scale(15.4, 15.4);
+    C.catFront(x, C.WALTER_FUR, { t: 1.2, face: ZAPPED });
   });
   // Android's adaptive icon: two layers of 108dp, of which the launcher cuts out
   // whatever shape it likes from the middle 72 and promises only the middle 66.
@@ -90,24 +93,16 @@ const art = await page.evaluate(`(async () => {
     return c;
   };
   const back = layer((x) => {
-    const g = x.createLinearGradient(0, 18, 0, 90);
-    g.addColorStop(0, '#2f7fe0');
-    g.addColorStop(1, '#6fd0f5');
-    x.fillStyle = g;
+    x.fillStyle = '#ffce2e';
     x.fillRect(0, 0, 108, 108);
-    rays(x, 54, 57, 14, 90, 'rgba(255,255,255,.13)');
+    rays(x, 54, 57, 14, 120, '#ffdb62');
   });
   const front = layer((x) => {
-    x.save();
-    x.translate(68, 48);
-    x.rotate(0.12);
-    x.scale(0.68, 0.68);
-    I.boltPath(x, 1.1);
-    I.ink(x, '#ffce2e', 2.4);
-    x.restore();
-    x.translate(50, 88);
-    x.scale(0.82, 0.82);
-    C.catFront(x, C.WALTER_FUR, { t: 1.2, side: -1 });
+    bolt(x, 33, 31, 0.36, 0.5, 2.6);
+    bolt(x, 75, 31, 0.36, 0.1, 2.6);
+    x.translate(54, 100);
+    x.scale(0.88, 0.88);
+    C.catFront(x, C.WALTER_FUR, { t: 1.2, face: ZAPPED });
   });
   const at = (src, n, round) => {
     const c = document.createElement('canvas');

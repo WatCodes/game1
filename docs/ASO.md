@@ -41,7 +41,7 @@ name when you create the app record, and availability today is not a hold.
 
 ## 2. Subtitle (30 max)
 
-**1.0.8 draft — 29 chars:**
+**Since 1.0.8 — 29 chars:**
 
 ```
 Cute kitty clicker & catapult
@@ -61,10 +61,10 @@ Alternates:
 ## 3. Keywords (100 max, comma-separated, **no spaces after commas**)
 
 ```
-kitten,incremental,offline,relaxing,animal,pet,funny,power,electricity,lightning,zeus,greek,galaxy
+kitten,incremental,offline,relaxing,animal,kardashev,power,electricity,lightning,zeus,greek,galaxy
 ```
 
-**98 chars — the 1.0.8 draft.** From 1 Oct to 29 Dec 2026, search gave 2,642 impressions
+**98 chars — the 1.0.8 list.** From 1 Oct to 29 Dec 2026, search gave 2,642 impressions
 and 16 downloads. A guess at why, since App Store Connect doesn't show the search terms:
 words like "reactor", "plant" and "generator" reach people who want something else. This
 list keeps the two terms the app was seen ranking for ("electricity", "lightning") and
@@ -110,7 +110,7 @@ put line breaks mid-sentence:
 |---|---|---|
 | Promotional text | `marketing/store/promo.txt` | 170 |
 | Description | `marketing/store/description.txt` | 4000 |
-| What's New (1.0.5) | `marketing/store/whats-new.txt` | 4000 |
+| What's New (1.0.8) | `marketing/store/whats-new.txt` | 4000 |
 
 Only the first ~3 lines of the description show before "more". The word rules in
 [LOOK.md](LOOK.md) apply. Every number in there (26 cats, 13 hats, 33 records,
@@ -132,7 +132,8 @@ the Catapult's flight, the cats at work, and the urn being smashed. Capture `lau
 plays a whole real launch and saves every step; if the Catapult's timing changes, pick
 new frames for posters 01 and 03.
 
-`npx tsx marketing/store/icons.ts` draws the app icon ideas.
+`npx tsx marketing/store/icons.ts` draws the app icon ideas. "Zapped" won and ships from 1.0.8;
+`npm run icons` paints it.
 
 ## 8. Category and rating
 

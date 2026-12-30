@@ -41,13 +41,16 @@ name when you create the app record, and availability today is not a hold.
 
 ## 2. Subtitle (30 max)
 
-**Primary — 29 chars:**
+**1.0.8 draft — 29 chars:**
 
 ```
-Steal lightning, build a grid
+Cute kitty clicker & catapult
 ```
 
-It's concrete, it's the actual premise, and it uses verbs. Avoid restating words
+Says what the game is, and adds three words people search for. The line up to 1.0.7
+was `Steal lightning, build a grid` (29), which says neither "clicker" nor what you do.
+
+Avoid restating words
 already in the name — they're indexed once, and repeating them wastes the field.
 
 Alternates:
@@ -58,10 +61,20 @@ Alternates:
 ## 3. Keywords (100 max, comma-separated, **no spaces after commas**)
 
 ```
+kitten,incremental,offline,relaxing,animal,pet,funny,power,electricity,lightning,zeus,greek,galaxy
+```
+
+**98 chars — the 1.0.8 draft.** From 1 Oct to 29 Dec 2026, search gave 2,642 impressions
+and 16 downloads. A guess at why, since App Store Connect doesn't show the search terms:
+words like "reactor", "plant" and "generator" reach people who want something else. This
+list keeps the two terms the app was seen ranking for ("electricity", "lightning") and
+moves the rest to words idle and cat players use. The 1.0.4 to 1.0.7 list:
+
+```
 power,plant,reactor,generator,energy,electricity,kitten,kitty,zeus,greek,galaxy,kardashev,prestige
 ```
 
-**98 chars — the 1.0.4 list.** Why it changed (audit, 2026-12-19): with three
+**The 1.0.4 list, 98 chars.** Why it changed (audit, 2026-12-19): with three
 ratings the app ranked only for its own name. It was absent from the top ~180
 results for "idle cats", "idle tycoon", "cat tycoon", "kardashev" and
 "incremental", but placed #47 for "electricity idle" and #88 for "lightning
@@ -115,7 +128,11 @@ npx tsx marketing/store/compose.ts    # the posters
 Upload-ready files land in `marketing/out/store/6.9` (1320x2868) and `6.3`
 (1206x2622), numbered in listing order. Both scripts take names, to redo just one.
 Order matters more than count: the first three show in search results, so they are
-the lightning strike, the eight ages, and the cats at work.
+the Catapult's flight, the cats at work, and the urn being smashed. Capture `launch`
+plays a whole real launch and saves every step; if the Catapult's timing changes, pick
+new frames for posters 01 and 03.
+
+`npx tsx marketing/store/icons.ts` draws the app icon ideas.
 
 ## 8. Category and rating
 

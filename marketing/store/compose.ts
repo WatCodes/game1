@@ -19,7 +19,7 @@ const OUT = join(ROOT, 'marketing/out/store');
 const PORT = 5198;
 
 /** A cat from the rig. x/y is where it sits, in points from the poster's top left. */
-interface Sitter { x: number; y: number; s: number; pose?: 'front' | 'loaf'; who?: string; hat?: string; side?: 1 | -1; look?: [number, number] }
+interface Sitter { x: number; y: number; s: number; pose?: 'front' | 'loaf'; who?: string; hero?: string; hat?: string; side?: 1 | -1; look?: [number, number] }
 interface Shot {
   id: string;
   bg: string;
@@ -30,23 +30,34 @@ interface Shot {
   raw?: string;
   tiles?: string[];
   bleed?: boolean;
+  /** Blow a bleed up to this size from this point (percent), to lose the HUD. */
+  zoom?: { by: number; x: number; y: number };
+  /** The screen starts higher and nobody sits on it. */
+  tall?: boolean;
   sitters?: Sitter[];
 }
 
 const TOP = 262; // where a framed screen starts, and what the cats sit on
 const SHOTS: Shot[] = [
-  { id: '1-lightning', bg: '#36a9e8', ray: '#4cb7f0', caption: 'Steal *lightning*|from Zeus', raw: 'strike-2', sitters: [{ x: 214, y: 976, s: 4.1 }] },
-  { id: '2-ages', bg: '#16244a', ray: '#1c2d5a', caption: '*Eight ages*|to light up', tiles: ['age0', 'age1', 'age2', 'age3', 'age4', 'age5', 'age6', 'age7'] },
-  { id: '3-colony', bg: '#f0703c', ray: '#f57f4e', caption: 'Put *every cat*|to work', raw: 'power', sitters: [{ x: 92, y: TOP, s: 1.5, who: 'battery-bank' }, { x: 350, y: TOP, s: 1.5, who: 'diesel-genset', side: -1 }] },
-  { id: '4-ascend', bg: '#1f9ea6', ray: '#1f9ea6', caption: 'Ride the *bolt*|to the next age', raw: 'flight-2', bleed: true, sitters: [
+  // Search results show the first three, so they say: what you do, what the game is, why again.
+  { id: '01-catapult', bg: '#ff9f5a', ray: '#ff9f5a', caption: 'Catapult cats|to *Olympus*', raw: 'launch-59-fly', bleed: true, zoom: { by: 1.6, x: 24, y: 52 }, sitters: [
+    { x: 66, y: 930, s: 1.75, who: 'hydro-dam', look: [0.5, -1] },
+    { x: 376, y: 930, s: 1.75, who: 'wind-farm', side: -1, look: [-0.7, -1] },
+    { x: 220, y: 968, s: 2.5, look: [-0.1, -1] },
+  ] },
+  { id: '02-colony', bg: '#36a9e8', ray: '#4cb7f0', caption: 'Put *every cat*|to work', raw: 'power', sitters: [{ x: 92, y: TOP, s: 1.5, who: 'battery-bank' }, { x: 350, y: TOP, s: 1.5, who: 'diesel-genset', side: -1 }] },
+  { id: '03-inside', bg: '#6a4fc4', ray: '#765ccc', caption: 'Smash it open.|*Who’s inside?*', raw: 'launch-80-open', sitters: [{ x: 84, y: TOP, s: 1.18, hero: 'pawseidon' }, { x: 220, y: TOP, s: 1.18, hero: 'purrometheus' }, { x: 354, y: TOP, s: 1.12, hero: 'meowdusa', side: -1 }] },
+  { id: '04-lightning', bg: '#f0703c', ray: '#f57f4e', caption: 'Steal *lightning*|from Zeus', raw: 'strike-2', tall: true, sitters: [{ x: 214, y: 976, s: 4.1 }] },
+  { id: '05-ages', bg: '#16244a', ray: '#1c2d5a', caption: '*Eight ages*|to light up', tiles: ['age0', 'age1', 'age2', 'age3', 'age4', 'age5', 'age6', 'age7'] },
+  { id: '06-ascend', bg: '#1f9ea6', ray: '#1f9ea6', caption: 'Ride the *bolt*|to the next age', raw: 'flight-2', bleed: true, sitters: [
     { x: 84, y: 900, s: 1.7, who: 'hydro-dam', look: [0.7, -1] },
     { x: 220, y: 924, s: 1.7, who: 'geothermal-plant', look: [0, -1] },
     { x: 356, y: 900, s: 1.7, who: 'wind-farm', side: -1, look: [-0.7, -1] },
   ] },
-  { id: '5-hats', bg: '#ff86b0', ray: '#ff96bb', caption: '*13 hats.*|One Walter.', raw: 'colony', sitters: [{ x: 84, y: TOP, s: 1.22, hat: 'wizard' }, { x: 220, y: TOP, s: 1.22, hat: 'helmet' }, { x: 354, y: TOP, s: 1.22, hat: 'topper' }] },
-  { id: '6-away', bg: '#6a4fc4', ray: '#765ccc', caption: 'They work|while *you sleep*', raw: 'offline', sitters: [{ x: 108, y: TOP, s: 1.5, pose: 'loaf', who: 'solar-farm' }, { x: 330, y: TOP, s: 1.5, pose: 'loaf', hat: 'nightcap' }] },
-  { id: '7-market', bg: '#2fae74', ray: '#3fba81', caption: 'Store low.|*Sell high.*', raw: 'market', sitters: [{ x: 364, y: TOP, s: 1.35, who: 'wind-farm', hat: 'topper', side: -1 }] },
-  { id: '8-gods', bg: '#a67cf0', ray: '#b28cf4', caption: 'Gifts from the *gods*,|kept forever', size: 42, raw: 'pantheon', sitters: [{ x: 92, y: TOP, s: 1.35, hat: 'halo' }, { x: 350, y: TOP, s: 1.35, who: 'fusion-tokamak', hat: 'laurel', side: -1 }] },
+  { id: '07-hats', bg: '#ff86b0', ray: '#ff96bb', caption: '*13 hats.*|One Walter.', raw: 'colony', sitters: [{ x: 84, y: TOP, s: 1.22, hat: 'wizard' }, { x: 220, y: TOP, s: 1.22, hat: 'helmet' }, { x: 354, y: TOP, s: 1.22, hat: 'topper' }] },
+  { id: '08-away', bg: '#6a4fc4', ray: '#765ccc', caption: 'They work|while *you sleep*', raw: 'offline', sitters: [{ x: 108, y: TOP, s: 1.5, pose: 'loaf', who: 'solar-farm' }, { x: 330, y: TOP, s: 1.5, pose: 'loaf', hat: 'nightcap' }] },
+  { id: '09-market', bg: '#2fae74', ray: '#3fba81', caption: 'Store low.|*Sell high.*', raw: 'market', sitters: [{ x: 364, y: TOP, s: 1.35, who: 'wind-farm', hat: 'topper', side: -1 }] },
+  { id: '10-gods', bg: '#a67cf0', ray: '#b28cf4', caption: 'Gifts from the *gods*,|kept forever', size: 42, raw: 'pantheon', sitters: [{ x: 92, y: TOP, s: 1.35, hat: 'halo' }, { x: 350, y: TOP, s: 1.35, who: 'fusion-tokamak', hat: 'laurel', side: -1 }] },
 ];
 
 const png = (n: string) => `data:image/png;base64,${readFileSync(join(RAW, `${n}.png`)).toString('base64')}`;
@@ -59,10 +70,9 @@ function html(s: Shot): string {
     const p = (d: number) => `${220 + Math.cos(a + d) * 1400},${300 + Math.sin(a + d) * 1400}`;
     return `<polygon points="220,300 ${p(-0.13)} ${p(0.13)}" fill="${s.ray}"/>`;
   }).join('');
-  // The hero is a taller screen with nobody sitting on it.
-  const framed = !!s.raw && !s.bleed && s.id !== '1-lightning';
+  const framed = !!s.raw && !s.bleed && !s.tall;
   const body = s.bleed
-    ? `<img class="bleed" src="${png(s.raw!)}">`
+    ? `<img class="bleed" src="${png(s.raw!)}"${s.zoom ? ` style="transform-origin:${s.zoom.x}% ${s.zoom.y}%;transform:scale(${s.zoom.by})"` : ''}>`
     : s.tiles
       ? `<div class="tiles">${s.tiles.map((t) => `<img src="${png(t)}">`).join('')}</div>`
       : `<div class="screen"><img src="${png(s.raw!)}"></div>`;
@@ -81,9 +91,10 @@ function html(s: Shot): string {
     import '/node_modules/@fontsource/bagel-fat-one/latin-400.css';
     import { catFront, catLoaf, CALM, WALTER_FUR } from '/src/ui/world/cat.ts';
     import { furFor } from '/src/ui/world/roster.ts';
+    import { heroFur } from '/src/ui/world/heroes.ts';
     const c = document.querySelector('canvas').getContext('2d');
     for (const k of ${JSON.stringify(s.sitters ?? [])}) {
-      const fur = { ...(k.who ? furFor(k.who, 0) : WALTER_FUR), ...(k.hat ? { hat: k.hat } : {}) };
+      const fur = { ...(k.hero ? heroFur(k.hero) : k.who ? furFor(k.who, 0) : WALTER_FUR), ...(k.hat ? { hat: k.hat } : {}) };
       c.setTransform(3 * k.s, 0, 0, 3 * k.s, 3 * k.x, 3 * k.y);
       if (k.pose === 'loaf') catLoaf(c, fur, 1, { ...CALM, blink: 1 });
       else catFront(c, fur, { t: 1, side: k.side ?? 1, face: { ...CALM, lookX: k.look?.[0] ?? 0, lookY: k.look?.[1] ?? 0 } });
@@ -113,7 +124,9 @@ try {
     await page.waitForSelector('body[data-ready]', { timeout: 30_000 });
     const big = join(OUT, '6.9', `${s.id}.png`);
     await page.screenshot({ path: big });
-    execFileSync('sips', ['-z', '2622', '1206', big, '--out', join(OUT, '6.3', `${s.id}.png`)], { stdio: 'ignore' });
+    const small = join(OUT, '6.3', `${s.id}.png`);
+    if (process.platform === 'darwin') execFileSync('sips', ['-z', '2622', '1206', big, '--out', small], { stdio: 'ignore' });
+    else execFileSync('convert', [big, '-resize', '1206x2622!', small]);
     console.log('ok', s.id);
   }));
 } finally {

@@ -129,7 +129,8 @@ const wheel: Draw = (ctx, a, fur, face, t, r) => {
 };
 
 const nap: Draw = (ctx, a, fur, face, t) => {
-  // Asleep on a sun panel: the most cat way to generate electricity.
+  // Basking on a sun panel: the most cat way to generate electricity. Eyes open,
+  // because an asleep cat now means a stopped line. The world draws the real Zs.
   poly(ctx, [-38, 0, -30, -20, 34, -20, 40, 0]);
   ink(ctx, '#2f63c9');
   ctx.strokeStyle = '#8fc0ff';
@@ -146,7 +147,7 @@ const nap: Draw = (ctx, a, fur, face, t) => {
   ink(ctx, a.stoneShade, 2.6);
   ctx.save();
   ctx.translate(2, -14);
-  catLoaf(ctx, fur, t, face);
+  catLoaf(ctx, fur, t, face, true);
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = 0.2 + Math.sin(t * 1.3) * 0.06;
@@ -154,14 +155,6 @@ const nap: Draw = (ctx, a, fur, face, t) => {
   ctx.fillStyle = '#fff2a0';
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#fff';
-  for (let i = 0; i < 3; i++) {
-    const p = (t * 0.35 + i / 3) % 1;
-    ctx.globalAlpha = Math.sin(p * Math.PI);
-    ctx.font = `${9 + p * 7}px "Bagel Fat One", sans-serif`;
-    ctx.fillText('z', -18 + p * 16 + Math.sin(p * 9) * 3, -44 - p * 26);
-  }
-  ctx.globalAlpha = 1;
 };
 
 const mill: Draw = (ctx, a, fur, face, t, r) => {

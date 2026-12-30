@@ -347,6 +347,9 @@ input[type='range']::-moz-range-thumb { width: 23px; height: 23px; background: v
 .shout-big { animation-duration: 1.15s; }
 .shout-air { font-size: clamp(36px, 11.5vw, 56px); animation-duration: 0.85s; }
 .shout-air .shout-star { width: min(80vw, 400px); }
+/* Clear of the distance counter, and growing downward, away from it. */
+.shout-low { top: max(23%, calc(env(safe-area-inset-top, 0px) + 176px)); transform-origin: 50% 0; }
+.shout-low.shout-big { top: max(27%, calc(env(safe-area-inset-top, 0px) + 218px)); }
 @keyframes shout {
   0% { opacity: 0; transform: scale(2.6) rotate(-10deg); }
   11% { opacity: 1; transform: scale(0.88) rotate(-5deg); }

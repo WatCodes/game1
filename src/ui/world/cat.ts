@@ -314,8 +314,8 @@ export function catRun(ctx: C2D, f: Fur, phase: number, face: Face = CALM) {
   ctx.restore();
 }
 
-/** Asleep, curled into a loaf. */
-export function catLoaf(ctx: C2D, f: Fur, t: number, face: Face = CALM) {
+/** Curled into a loaf. Asleep, unless `awake`: then its eyes follow `face`. */
+export function catLoaf(ctx: C2D, f: Fur, t: number, face: Face = CALM, awake = false) {
   const b = Math.sin(t * 1.5) * 1.3;
   ctx.beginPath();
   ctx.moveTo(-25, -1);
@@ -348,6 +348,6 @@ export function catLoaf(ctx: C2D, f: Fur, t: number, face: Face = CALM) {
   ctx.save();
   ctx.translate(-15, -17 - b * 0.4);
   ctx.scale(0.9, 0.9);
-  head(ctx, f, { ...face, blink: clamp(1 - face.shock) }, t, -0.12);
+  head(ctx, f, awake ? face : { ...face, blink: clamp(1 - face.shock) }, t, -0.12);
   ctx.restore();
 }

@@ -264,7 +264,7 @@ export function Catapult({
         </div>
       )}
       {shout && phase !== 'card' && phase !== 'open' && (
-        <div key={shout.id} className={`shout pointer-events-none absolute inset-x-0 flex items-center justify-center ${phase === 'fly' ? 'shout-air top-[23%]' : 'top-[23%]'} ${shout.big ? 'shout-big' : ''}`} role="status">
+        <div key={shout.id} className={`shout pointer-events-none absolute inset-x-0 flex items-center justify-center top-[23%] ${phase === 'fly' ? 'shout-air' : ''} ${phase === 'fly' || phase === 'roll' ? 'shout-low' : ''} ${shout.big ? 'shout-big' : ''}`} role="status">
           {shout.big && <span className="shout-star" aria-hidden><span style={{ background: shout.color }} /></span>}
           <span className="relative px-2 text-center font-display leading-none" style={{ color: shout.big ? '#fff6e6' : shout.color }}>{shout.text}</span>
         </div>

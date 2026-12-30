@@ -41,7 +41,7 @@ export const SourceRow = memo(function SourceRow({ src, slot, tier, credits, cre
   const frac = Math.min(1, src.owned / src.nextMilestoneAt);
 
   return (
-    <div ref={card} className="card px-3 pb-3 pt-2.5">
+    <div ref={card} className="card flex flex-col px-3 pb-3 pt-2.5">
       <div className="flex gap-2.5">
         <StationSprite id={src.id} slot={slot} tier={tier} owned={src.owned} />
         <div className="min-w-0 flex-1">
@@ -104,13 +104,16 @@ export const SourceRow = memo(function SourceRow({ src, slot, tier, credits, cre
   );
 });
 
-/** Who's on this line, how tired its cat is, and a way to wake it from here. */
+/**
+ * Who's on this line, how tired its cat is, and a way to wake it from here.
+ * Under the Buy buttons on a short screen, where it would push them off the sheet.
+ */
 function Shift({ crew, cat }: { crew: CrewSlotView; cat: string }) {
   const wake = useGame((s) => s.actions.wakeCat);
   const lead = crew.helpers[0];
   const boost = Math.round((crew.mult - 1) * 100);
   return (
-    <div className="well mt-2 flex min-h-[38px] items-center gap-2 overflow-hidden px-2 text-[12px] font-extrabold">
+    <div className="well mt-2 flex min-h-[38px] shrink-0 items-center gap-2 overflow-hidden px-2 text-[12px] font-extrabold [@media(max-height:700px)]:order-last">
       {lead && <HeroPortrait id={lead} size={34} />}
       <span className="min-w-0 flex-1 truncate text-ink-dim">
         {lead ? MANAGER_BY_ID[lead].name : crew.asleep ? `${cat} is asleep` : 'No manager'}

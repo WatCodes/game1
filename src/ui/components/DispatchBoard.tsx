@@ -117,7 +117,7 @@ export function DispatchBoard() {
           <p className="mt-2 text-[12px] leading-relaxed text-ink-dim">
             {unlocks.gridDemand
               ? 'Sell too much and the price sags; starve the grid below demand and output browns out. The rest funds the megaproject.'
-              : 'Sell power for Credits, or pour it into the megaproject. Sell too much at once and the price sags.'}
+              : 'Sell power for Credits, or pour it into the megaproject. As your city grows, selling too much at once lowers the price.'}
           </p>
         </div>
       )}

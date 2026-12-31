@@ -121,3 +121,9 @@ export function upkeepFor(baseUpkeep: Num, owned: number, upkeepMult = 1): Num {
   return baseUpkeep * upkeepMult * ((owned * (owned - 1)) / 2);
 }
 
+/** How much of the price sag applies yet: 0 in a new city, 1 once it's big enough to matter. */
+export function marketSag(lifetimePower: Num): number {
+  const { MARKET_SAG_FROM: from, MARKET_SAG_FULL: full } = CONFIG;
+  if (lifetimePower <= from) return 0;
+  return Math.min(1, Math.log(lifetimePower / from) / Math.log(full / from));
+}

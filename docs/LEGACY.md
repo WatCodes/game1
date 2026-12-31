@@ -82,11 +82,14 @@ alone took it to 3h14m, which is why it is 25%.
 
 `content/quests.ts`, `engine/quests.ts`, `ui/components/ObjectiveStrip.tsx`.
 
-- Twenty small goals, one at a time, in the "what now?" strip. **Tapping a
+- Thirty small goals, one at a time, in the "what now?" strip. **Tapping a
   quest opens the panel where it's done.** Each pays Credits in units of the
   current era's cheapest generator, so a late completion still matters.
 - Only completions are stored. Conditions are read from state, so a goal met
   earlier (or offline) completes the moment the chain reaches it.
+- The goals between the first Wonder power and the first ascension are spaced so
+  none lasts more than a few minutes (1.0.9). Finishing a stage dismantles
+  generators, so the "own N" goals there also count as met once a stage is built.
 - **Ad quests are always skippable** (no reward for a skip) — the listing
   promises no progress behind an ad, and the chain is progress. A test enforces
   it.

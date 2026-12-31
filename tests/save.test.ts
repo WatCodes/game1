@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SAVE_VERSION, createInitialState } from '../src/engine/state';
 import { CONFIG } from '../src/content/config';
+import { megaCost } from '../src/content/tiers';
+import { applyStageDecommission, megaprojectProgress } from '../src/engine/megaproject';
 import { buyResearch } from '../src/engine/research';
 import {
   backupInfo,
@@ -232,7 +234,7 @@ describe('migration', () => {
     const restored = hydrate(migrated);
     // 210k / 350k = 60% → stages 1–3 worth of progress stays reachable
     expect(restored.megaproject.stagesAuthorized).toBe(4);
-    expect(restored.megaproject.committed).toBe(210_000);
+    expect(megaprojectProgress(restored)).toBeCloseTo(0.6); // the share built, at today's price
     // v3 additions get sane defaults
     expect(restored.credits).toBe(100 * CONFIG.BASE_PRICE); // v7 power→CR
   });
@@ -371,11 +373,29 @@ describe('migration', () => {
     delete save.megaTotalCost; // as an older save would be
     const restored = hydrate(validateSave(save));
     expect(restored.megaproject.totalCost).toBeCloseTo(basePrice);
-    expect(restored.megaproject.committed).toBe(12345); // progress intact
+    expect(restored.megaproject.committed / basePrice).toBeCloseTo(12345 / megaCost(0)); // progress intact
+  });
+
+  it('re-prices a half-built first Wonder without finishing stages or taking generators', () => {
+    const s = playedState();
+    s.megaproject.totalCost = megaCost(0); // as 1.0.8 stored it
+    s.megaproject.committed = megaCost(0) * 0.39;
+    s.megaproject.stagesAuthorized = 2;
+    s.megaproject.decommissionedStages = 1;
+    const owned = s.sources['battery-bank'].owned;
+    const once = hydrate(validateSave(JSON.parse(JSON.stringify(serialize(s)))));
+    const twice = hydrate(validateSave(JSON.parse(JSON.stringify(serialize(once)))));
+    for (const r of [once, twice]) {
+      expect(r.megaproject.totalCost).toBeCloseTo(megaCost(0) * CONFIG.FIRST_AGE.WONDER_COST);
+      expect(megaprojectProgress(r)).toBeCloseTo(0.39);
+      expect(applyStageDecommission(r)).toBe(0);
+      expect(r.sources['battery-bank'].owned).toBe(owned);
+    }
   });
 
   it('a stored project cost survives the round trip', () => {
     const s = playedState();
+    s.tier = 1; // the first Wonder is re-priced on load instead
     s.megaproject.totalCost = 987_654_321;
     const restored = hydrate(validateSave(JSON.parse(JSON.stringify(serialize(s)))));
     expect(restored.megaproject.totalCost).toBe(987_654_321);

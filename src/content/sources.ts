@@ -39,7 +39,7 @@ export function buildSources(tier: number): PowerSource[] {
     baseCost: unitCost(tier) * COST_MULTS[i],
     costGrowth: CONFIG.COST_GROWTH,
     baseOutput: unitOutput(tier) * OUTPUT_MULTS[i],
-    baseUpkeep: unitOutput(tier) * OUTPUT_MULTS[i] * CONFIG.UPKEEP_FACTOR,
+    baseUpkeep: unitOutput(tier) * OUTPUT_MULTS[i] * CONFIG.UPKEEP_FACTOR * (tier === 0 ? CONFIG.FIRST_AGE.UPKEEP : 1),
     owned: 0,
     unlockedBy: i < 2 || tier >= SOURCE_NAMES.length ? { tier } : `unlock-${id}`,
     automated: false,

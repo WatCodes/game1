@@ -37,6 +37,7 @@ describe('gridPrice', () => {
 describe('tickMarket', () => {
   it('relaxes toward GAIN×sellPct while selling, and back to 0 when idle', () => {
     const s = state();
+    s.stats.lifetimePower = CONFIG.MARKET_SAG_FULL;
     s.sellPct = 1;
     // A long step jumps essentially to equilibrium.
     tickMarket(s, CONFIG.MARKET_TAU_SECONDS * 20);
@@ -56,7 +57,33 @@ describe('tickMarket', () => {
   });
 });
 
+describe('a new city', () => {
+  it('keeps its price when the Board opens, then sags in step with its size', () => {
+    const at = (lifetimePower: number) => {
+      const s = state();
+      s.stats.lifetimePower = lifetimePower;
+      tickMarket(s, CONFIG.MARKET_TAU_SECONDS * 20);
+      return s.market.saturation;
+    };
+    expect(at(CONFIG.UNLOCK_BOARD_POWER)).toBe(0);
+    expect(at(CONFIG.MARKET_SAG_FROM)).toBe(0);
+    expect(at(CONFIG.MARKET_SAG_FROM * 3)).toBeGreaterThan(0);
+    expect(at(CONFIG.MARKET_SAG_FROM * 3)).toBeLessThan(at(CONFIG.MARKET_SAG_FULL));
+    expect(at(CONFIG.MARKET_SAG_FULL)).toBeCloseTo(at(1e12));
+  });
+});
+
 describe('grid rail / brownout', () => {
+  it('no slider position that meets demand warns of a brownout', () => {
+    const s = state();
+    s.stats.lifetimePower = CONFIG.UNLOCK_GRID_DEMAND_POWER;
+    for (let sell = 0; sell <= 75; sell += 5) {
+      s.sellPct = sell / 100;
+      s.routePct = (75 - sell) / 100;
+      expect(isBrownedOut(s)).toBe(false);
+    }
+  });
+
   it('gridFraction is the remainder after sell + project', () => {
     const s = state();
     s.sellPct = 0.6;

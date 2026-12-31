@@ -5,6 +5,7 @@ import {
   globalMilestoneCount,
   globalMilestoneMult,
   kpGain,
+  marketSag,
   nextGlobalMilestone,
   nextSourceMilestone,
   offlineSeconds,
@@ -15,6 +16,7 @@ import {
   sourceMilestoneMult,
   upkeepFor,
 } from '../src/engine/formulas';
+import { CONFIG } from '../src/content/config';
 import { formatPower, formatShort, formatTime } from '../src/engine/format';
 
 describe('sourceCost', () => {
@@ -202,5 +204,16 @@ describe('crateSize', () => {
     expect(crateSize(12.5, 600, 0)).toBe(7500);
     expect(crateSize(0, 600, 50)).toBe(50);
     expect(crateSize(-3, 600, 0)).toBe(0);
+  });
+});
+
+describe('marketSag', () => {
+  it('is off in a new city, whole in a grown one, and only ever climbs between', () => {
+    const { MARKET_SAG_FROM: from, MARKET_SAG_FULL: full } = CONFIG;
+    expect(marketSag(0)).toBe(0);
+    expect(marketSag(from)).toBe(0);
+    expect(marketSag(Math.sqrt(from * full))).toBeCloseTo(0.5);
+    expect(marketSag(full)).toBeCloseTo(1);
+    expect(marketSag(full * 1000)).toBe(1);
   });
 });

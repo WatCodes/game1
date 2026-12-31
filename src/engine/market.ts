@@ -1,5 +1,6 @@
 import type { GameState, Num } from './types';
 import { CONFIG } from '../content/config';
+import { marketSag } from './formulas';
 import { effectiveRoutePct, effectiveSellPct, isUnlocked } from './unlocks';
 
 /**
@@ -68,7 +69,7 @@ export function tickMarketIndex(s: GameState, dt: number, rand: () => number = M
  */
 export function tickMarket(s: GameState, dt: number): void {
   if (!isUnlocked(s, 'board')) return; // no market yet — price stays flat
-  const target = CONFIG.MARKET_SATURATION_GAIN * effectiveSellPct(s);
+  const target = CONFIG.MARKET_SATURATION_GAIN * effectiveSellPct(s) * marketSag(s.stats.lifetimePower);
   const k = Math.min(1, dt / CONFIG.MARKET_TAU_SECONDS);
   s.market.saturation += (target - s.market.saturation) * k;
   if (s.market.saturation < 1e-9) s.market.saturation = 0;
@@ -91,7 +92,10 @@ export function brownoutShortfall(s: GameState, demandMult = 1): number {
   if (!isUnlocked(s, 'gridDemand')) return 0;
   const d = CONFIG.DEMAND_FRACTION * Math.max(0, demandMult);
   if (d <= 0) return 0;
-  return clamp01((d - gridFraction(s)) / d);
+  // The grid's share is 1 − sell − project, and 1 − 0.55 − 0.2 is a hair under
+  // 0.25 in floating point: a "Brownout −0%" warning with nothing wrong.
+  const short = d - gridFraction(s);
+  return short < 1e-9 ? 0 : clamp01(short / d);
 }
 
 /** Output multiplier from the grid rail: 1 when demand is met, down to

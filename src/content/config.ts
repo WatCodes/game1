@@ -10,7 +10,7 @@ export const CONFIG = {
   KP_RATE: 0.02, // +2% global per Kardashev Point
   KP_GAIN_K: 3, // scales ascension payout
   KP_RP_BONUS: 0.05, // flat RP/s added per KP
-  BASE_RESEARCH_RATE: 0.5, // RP/sec at start
+  BASE_RESEARCH_RATE: 1, // RP/sec at start
   OFFLINE_CAP_SECONDS: 28800, // 8h base, raised by research — idle games punish absence at their peril
   OFFLINE_MIN_SECONDS: 30, // gaps shorter than this aren't worth a summary
   /**
@@ -54,6 +54,18 @@ export const CONFIG = {
   SPARK_GAP_MIN_SECONDS: 55,
   SPARK_GAP_MAX_SECONDS: 120,
   UPKEEP_FACTOR: 0.05, // baseUpkeep = baseOutput × this; unit k drags baseUpkeep×(k−1)
+  /**
+   * The first age is a player's whole first session, so it runs cheaper than the
+   * ladder it starts (docs/GAME_DESIGN.md §3.19). Simulated, the first ascension
+   * took 21 to 24 minutes of nonstop play and ten minutes built 5% of the Wonder.
+   */
+  FIRST_AGE: {
+    WONDER_COST: 0.35,
+    RESEARCH_COST: 0.5, // research and Wonder stages alike…
+    RESEARCH_MIN_RP: 20, // …but no research under this, so the first one isn't instant
+    // At full upkeep, Kneaders 19 to 24 added nothing on the way to the first ×2.
+    UPKEEP: 0.5,
+  },
   // Grid Surge: ×SURGE_MULT power, lit by profitable Market releases.
   SURGE_MULT: 1.5, // power multiplier while the surge is lit
   // A full battery released at +100% profit lights this many seconds; smaller
@@ -145,6 +157,11 @@ export const CONFIG = {
   // Sell rail: CR earned = soldW × price, price = BASE_PRICE / (1 + saturation).
   BASE_PRICE: 1, // CR per Watt at an unsaturated market (the key M7 pacing knob)
   MARKET_SATURATION_GAIN: 1.5, // equilibrium saturation at 100% sell → price = 1/2.5
+  // A new city is too small to flood the market. The sag starts at the first of
+  // these (lifetime power) and is whole by the second. When it arrived with the
+  // Dispatch Board, opening the Board halved a new player's income.
+  MARKET_SAG_FROM: 20_000,
+  MARKET_SAG_FULL: 400_000,
   MARKET_TAU_SECONDS: 20, // how fast the price reacts to a change in sell share
   // Exogenous demand index — the half of the price the player does NOT set.
   // Mean-reverts toward 1 on a random walk, so the market moves on its own
@@ -194,8 +211,10 @@ export const CONFIG = {
   // run hits the transmission cap around 11 min but only crossed 60k lifetime at
   // ~12 min, so players were throttled for ~30s with the remedy still hidden and
   // no objective able to name it. The panel now arrives before the wall does.
+  // Lowered again from 40k in 1.0.9: managers and the Catapult made players
+  // faster, and the wall was back in front of the panel for up to 75s.
   // (Unlocks key off lifetime power, so lowering one only ever unlocks earlier.)
-  UNLOCK_TRANSMISSION_POWER: 40_000,
+  UNLOCK_TRANSMISSION_POWER: 20_000,
   // The "upgrade your grid" objective fires once generation overruns the
   // transmission cap by this much — i.e. a real slice of output is stranded, not
   // the momentary overshoot that's normal ("the pressure is the game"). At 0.33,

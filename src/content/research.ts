@@ -1,4 +1,5 @@
 import type { ResearchNode } from '../engine/types';
+import { CONFIG } from './config';
 import { sourceNamesForTier } from './sources';
 
 // RP cost baseline per tier. RP income compounds via multRpRate nodes, so later
@@ -22,6 +23,12 @@ const FLAVOR: (string | null)[][] = [
   ['Relay Lattice', null, 'Magnetar Harnessing', 'Galactic Logistics Web', 'Archive of Nine Lives', 'Von Neumann Prides', null, 'Warp-Lane Freight', null, 'Lossless Lanes', 'Arm-Wide Charters', 'Quiet Arms', 'Fleet Reclamation'],
   ['False Vacuum Baffles', null, 'Casimir Amplifiers', 'Planck-Scale Engineering', 'Omega Archive', 'Acausal Schedulers', null, 'Spacetime Scaffolds', null, 'Perpetual Bearings', 'Aether Concessions', null, null],
 ];
+
+/** First-age research is cheaper — see CONFIG.FIRST_AGE. */
+function researchCost(tier: number, cost: number): number {
+  if (tier > 0) return cost;
+  return Math.max(CONFIG.FIRST_AGE.RESEARCH_MIN_RP, cost * CONFIG.FIRST_AGE.RESEARCH_COST);
+}
 
 /** The full permanent tech tree, tiers 0–7. */
 export function buildResearch(): ResearchNode[] {
@@ -115,5 +122,6 @@ export function buildResearch(): ResearchNode[] {
       });
     }
   }
+  for (const n of nodes) n.cost = researchCost(n.tier, n.cost);
   return nodes;
 }

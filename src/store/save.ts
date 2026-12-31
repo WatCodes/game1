@@ -8,6 +8,7 @@ import { transmissionCap } from '../engine/grid';
 import { defaultTierTwistState } from '../engine/tierTwists';
 import { buildSources } from '../content/sources';
 import { buildMegaproject } from '../content/megaprojects';
+import { megaCost } from '../content/tiers';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { GIFT_BY_ID } from '../content/pantheon';
 import { HAT_IDS } from '../content/wardrobe';
@@ -330,14 +331,25 @@ export function hydrate(save: SaveData): GameState {
   if (typeof save.megaTotalCost === 'number' && isFinite(save.megaTotalCost) && save.megaTotalCost > 0) {
     s.megaproject.totalCost = save.megaTotalCost;
   }
+  // The first Wonder got cheaper in 1.0.9. A city part-way through keeps its
+  // progress, not its Watts: carrying the Watts over would finish stages in one
+  // go on load, and each finished stage dismantles generators.
+  let committed = save.committed;
+  if (save.tier === 0) {
+    const now = buildMegaproject(0).totalCost;
+    if (s.megaproject.totalCost > now || save.megaTotalCost === undefined) {
+      committed *= now / (save.megaTotalCost ?? megaCost(0));
+      s.megaproject.totalCost = now;
+    }
+  }
   const n = s.megaproject.stages.length;
   // stagesAuthorized < 0 = "derive from progress" sentinel set by the v1→v2
   // migration, which had no way to know the project's totalCost.
   s.megaproject.stagesAuthorized =
     save.stagesAuthorized >= 0
       ? Math.max(1, Math.min(n, Math.floor(save.stagesAuthorized)))
-      : Math.max(1, Math.min(n, Math.floor((save.committed / s.megaproject.totalCost) * n) + 1));
-  s.megaproject.committed = Math.max(0, Math.min(save.committed, s.megaproject.totalCost));
+      : Math.max(1, Math.min(n, Math.floor((committed / s.megaproject.totalCost) * n) + 1));
+  s.megaproject.committed = Math.max(0, Math.min(committed, s.megaproject.totalCost));
   // Grandfather old saves: assume already-completed stages were paid, so loading
   // never retroactively dismantles an existing fleet.
   s.megaproject.decommissionedStages =

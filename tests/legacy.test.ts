@@ -128,7 +128,13 @@ describe('Quest chain', () => {
     const credits = s.credits;
     expect(skipQuest(s, 'q-ad1')).toBe(true);
     expect(s.credits).toBe(credits);
-    expect(currentQuest(s)?.id).toBe('q-ascend');
+    expect(currentQuest(s)?.id).toBe(QUESTS[QUESTS.findIndex((q) => q.id === 'q-ad1') + 1].id);
+  });
+
+  it('never sends someone who has ascended back to a first-age goal', () => {
+    const s = createInitialState(0);
+    s.stats.ascensions = 1;
+    for (const id of ['q-double', 'q-third', 'q-fifty', 'q-half']) expect(QUESTS.find((q) => q.id === id)!.done(s)).toBe(true);
   });
 
   it('every ad quest is skippable', () => {

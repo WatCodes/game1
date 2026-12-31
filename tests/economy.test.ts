@@ -125,7 +125,9 @@ describe('fuel & upkeep', () => {
     const mods = researchModifiers(s);
     const src = s.sources['battery-bank'];
     // marginal ≈ baseOutput×mult − baseUpkeep×owned; with mult 4 (50..99) it
-    // crosses zero at owned = 4×0.5/0.025 = 80
+    // crosses zero at owned = 4×0.5/0.025 = 80. (At full upkeep: the first age
+    // runs at half, where the ×2 at 100 always arrives first.)
+    src.baseUpkeep = src.baseOutput * CONFIG.UPKEEP_FACTOR;
     src.owned = 79;
     expect(nextUnitNet(src, mods)).toBeGreaterThan(0);
     src.owned = 85;
@@ -133,6 +135,13 @@ describe('fuel & upkeep', () => {
     // ...but the ×2 at 100 rescues it: buying unit 100 jumps output
     src.owned = 99;
     expect(nextUnitNet(src, mods)).toBeGreaterThan(0);
+  });
+
+  it('every Kneader on the way to the first ×2 adds power', () => {
+    const s = state();
+    const mods = researchModifiers(s);
+    const src = s.sources['battery-bank'];
+    for (src.owned = 0; src.owned < 25; src.owned++) expect(nextUnitNet(src, mods)).toBeGreaterThan(0.2);
   });
 
   it('efficiency research halves upkeep', () => {

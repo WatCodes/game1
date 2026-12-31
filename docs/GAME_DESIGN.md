@@ -293,7 +293,9 @@ verb — to y=863, *below the fold*. Two fixes:
      with the market unable to saturate. The game is simply "buy a thing, number goes up."
    - `UNLOCK_GRID_DEMAND_POWER` turns on the demand floor and brownout — the first real
      constraint on dumping everything into Sell.
-   - `UNLOCK_TRANSMISSION_POWER` reveals the V×A cap / loss panel.
+   - `UNLOCK_TRANSMISSION_POWER` reveals the V×A cap / loss panel. It opens about when a new
+     player first fills the grid (20K since 1.0.9; at 40K they sat at a cap nobody had shown them).
+   - The price sag ramps in from `MARKET_SAG_FROM` to `MARKET_SAG_FULL` (§3.19).
    Each arrival fires a toast so a system never silently appears. Staggering them in *time*
    also stops Transmission and Grid-demand (both "your power doesn't all arrive") from
    landing as one confusing lump.
@@ -410,6 +412,24 @@ Reasons to look at the screen between decisions. None of it gates anything.
 `stats.strikes/sparks/boops/meals` and `hat` were added to the save as optional fields that
 default to zero and none, so no version bump was needed.
 
+### 3.19 The first age is shorter (`CONFIG.FIRST_AGE`, 1.0.9)
+
+A player's first session is all in tier 0, and in 1.0.7 it ended with 5% of the Wonder built.
+So tier 0 alone is cheaper: Wonder power, research, stage authorizations and upkeep. Everything
+from tier 1 up keeps its price. Simulated players (the real engine, not real people):
+
+| | 1.0.7 | 1.0.9 |
+|---|---|---|
+| First ascension, playing nonstop | 18–24 min | 10–18 min |
+| Wonder built after a 10-minute first session | 4–5% | 37–53% |
+| First ascension, one 4-minute visit a day after that | day 2 | day 1 |
+
+- **Upkeep is halved** because at full upkeep the Kneaders just before the first ×2 added no power.
+- **The price sag ramps in** (`marketSag`) by lifetime power. It used to arrive whole with the
+  Dispatch Board, so unlocking the Board halved income.
+- **Grid upgrades keep their price**: they're derived from `megaCost(0)`, not the discounted Wonder.
+- **Old saves** mid-way through the first Wonder keep their *share* of it, repriced on load.
+
 ---
 
 ## 4. The Kardashev ladder (content: `content/tiers.ts` + `content/sources.ts`)
@@ -458,7 +478,7 @@ GLOBAL_MILESTONE_MULT   = 1.6
 ERA_MULT_BASE           = 4        // baseline ×4 per tier
 KP_RATE                 = 0.02     // +2% global per Kardashev Point
 KP_GAIN_K               = 3        // scales ascension payout
-BASE_RESEARCH_RATE      = 0.5      // RP/sec at start
+BASE_RESEARCH_RATE      = 1        // RP/sec at start
 OFFLINE_CAP_SECONDS     = 28800    // 8h, +research (t0/t2/t3/t5 nodes)
 ACHIEVEMENT_BONUS       = 0.01     // +1% global per record
 UPKEEP_FACTOR           = 0.05     // baseUpkeep = baseOutput × this
@@ -468,7 +488,9 @@ DISPATCH_MIN_CHARGE     = 0.25
 PEAK_MULT               = 3        // peak-demand window bonus
 PEAK_DURATION_SECONDS   = 25
 PEAK_GAP_SECONDS        = 180–360  // rolled per window
-megaproject t0          = 350 kW power + 400 RP authorizations
+megaproject t0          = 350 kW power + 400 RP authorizations, before FIRST_AGE
+FIRST_AGE               = Wonder ×0.35 · research ×0.5 (min 20 RP) · upkeep ×0.5 (§3.19)
+MARKET_SAG              = none to 20K lifetime power, whole by 400K
 PUZZLE_BASE_REWARD      = 10 CR (+6/tier; ×1.5 within par+2 moves)
 SURGE                   = ×1.5 power · +60s/manual solve · +15s/auto · cap 300s
 SOLVER                  = 100 CR base, ×1.35/owned, 1 solve / 90s @ 50% reward
@@ -480,8 +502,8 @@ RELAY_ROUTING           = -35% power / +150% RP @ 100% allocation (T6)
 ```
 
 **Pacing targets** (verify in M7): first *buy* within seconds; first source *milestone*
-~1 min; first *research node* ~2 min; first *megaproject complete + ascension* **~30–45 min**
-(the RP authorization gate and stage research locks set the floor — raw power can't rush it).
+~1 min; first *research node* ~2 min; first *megaproject complete + ascension* **~10–18 min** of play
+(shortened in 1.0.9, §3.19; the RP authorization gate and stage research locks still set the floor).
 Each subsequent tier should feel faster to re-climb thanks to KP.
 
 ---

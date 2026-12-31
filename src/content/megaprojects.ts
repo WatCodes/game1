@@ -1,4 +1,5 @@
 import type { Id, Megaproject } from '../engine/types';
+import { CONFIG } from './config';
 import { megaCost } from './tiers';
 import { RP_BASE } from './research';
 
@@ -9,7 +10,7 @@ const COMPLETION_REWARD = 1.5;
 // research cost, so finishing a project demands real engagement with the tree.
 export function megaRpCost(tier: number): number {
   const base = RP_BASE[tier];
-  if (base !== undefined) return 20 * base;
+  if (base !== undefined) return 20 * base * (tier === 0 ? CONFIG.FIRST_AGE.RESEARCH_COST : 1);
   return 20 * RP_BASE[RP_BASE.length - 1] * Math.pow(5, tier - (RP_BASE.length - 1));
 }
 
@@ -57,7 +58,7 @@ export function buildMegaproject(tier: number, prestigeCostMult = 1): Megaprojec
     id,
     name,
     tier,
-    totalCost: megaCost(tier) * Math.max(1, prestigeCostMult),
+    totalCost: megaCost(tier) * (tier === 0 ? CONFIG.FIRST_AGE.WONDER_COST : 1) * Math.max(1, prestigeCostMult),
     rpCost: megaRpCost(tier),
     stages: labels.map((label) => ({ label, reward: STAGE_REWARD })),
     stageResearch: stageResearchFor(tier, authored !== undefined),

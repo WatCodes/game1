@@ -293,8 +293,9 @@ verb — to y=863, *below the fold*. Two fixes:
      with the market unable to saturate. The game is simply "buy a thing, number goes up."
    - `UNLOCK_GRID_DEMAND_POWER` turns on the demand floor and brownout — the first real
      constraint on dumping everything into Sell.
-   - `UNLOCK_TRANSMISSION_POWER` reveals the V×A cap / loss panel. It opens about when a new
-     player first fills the grid (20K since 1.0.9; at 40K they sat at a cap nobody had shown them).
+   - `UNLOCK_TRANSMISSION_POWER` reveals the V×A cap / loss panel. It opens just before a
+     new player first fills the grid (6K since 1.0.9; at 40K they sat at a cap nobody had shown
+     them). It now comes before grid demand.
    - The price sag ramps in from `MARKET_SAG_FROM` to `MARKET_SAG_FULL` (§3.19).
    Each arrival fires a toast so a system never silently appears. Staggering them in *time*
    also stops Transmission and Grid-demand (both "your power doesn't all arrive") from

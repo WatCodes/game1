@@ -212,9 +212,10 @@ export const CONFIG = {
   // ~12 min, so players were throttled for ~30s with the remedy still hidden and
   // no objective able to name it. The panel now arrives before the wall does.
   // Lowered again from 40k in 1.0.9: managers and the Catapult made players
-  // faster, and the wall was back in front of the panel for up to 75s.
+  // faster, and the wall was back in front of the panel for up to 75s. The
+  // cheaper first age is faster still: at 20k a real playthrough waited 70s.
   // (Unlocks key off lifetime power, so lowering one only ever unlocks earlier.)
-  UNLOCK_TRANSMISSION_POWER: 20_000,
+  UNLOCK_TRANSMISSION_POWER: 6_000,
   // The "upgrade your grid" objective fires once generation overruns the
   // transmission cap by this much — i.e. a real slice of output is stranded, not
   // the momentary overshoot that's normal ("the pressure is the game"). At 0.33,
